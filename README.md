@@ -1,5 +1,7 @@
 > **Protocol update (2026-10-15):** Use the [clinical OOF v2 workflow](docs/clinical_protocol_v2.md) for new runs. The [research audit](reports/research_claims_audit_2026-10-15.md) limits the historical claims below. [Seed 42 has completed full v2 training](reports/clinical_oof_v2_seed42_2026-10-15_report.md): PAPILA test AUC 0.8658, sensitivity 46.15%, specificity 90.20% at the validation-selected threshold; the exported bundle passed replay on all 64 test images.
 
+> **New ablation and external results:** The [frozen seed-42 comparison](reports/frozen_ablation_seed42_2026-10-15_report.md) found no established incremental AUC benefit from automatic CDR: fusion/global AUC 0.8658/0.8658 on PAPILA and 0.6830/0.6878 on REFUGE (1200 images); paired 95% CIs for both differences include zero. REFUGE CDR MAE is 0.2743 and Pearson r is 0.0962. These results do not support the historical accuracy, invariance or transfer claims below. [Reproduce this experiment](docs/frozen_ablation.md).
+
 <div align="center">
 
 # 👁️ Lightweight Clinical-Aware GON Classification
@@ -9,7 +11,7 @@
 [![Python](https://img.shields.io/badge/Python-3.9%20%7C%203.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c.svg)](https://pytorch.org/)
 [![Status](https://img.shields.io/badge/Status-Protocol%20v2%20Implemented-blue.svg)](docs/clinical_protocol_v2.md)
-[![Test Suite](https://img.shields.io/badge/Tests-38%2F38%20Passing-brightgreen.svg)](#)
+[![Test Suite](https://img.shields.io/badge/Tests-41%2F41%20Passing-brightgreen.svg)](#)
 [![Parameters](https://img.shields.io/badge/Model%20Size-2.78M%20Params%20(10.8%20MB)-orange.svg)](#)
 [![License](https://img.shields.io/badge/License-ODC--By%20%2F%20CC--BY--NC--ND-lightgrey.svg)](#license)
 

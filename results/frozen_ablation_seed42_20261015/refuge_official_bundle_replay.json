@@ -1,0 +1,14 @@
+{
+  "n": 48,
+  "per_partition_n": 16,
+  "batch_size": 16,
+  "max_absolute_difference": {
+    "logit": 5.167419434570775e-07,
+    "prob_raw": 8.582153321334829e-08,
+    "prob_calibrated": 1.3786621089195705e-07,
+    "cdr_pred": 1.1102230246251565e-16
+  },
+  "binary_predictions_identical": true,
+  "note": "Replay preserves original inference batch boundaries. An initial different-batch (24) check exceeded a strict logit tolerance by 0.00036231; this is recorded as floating-point batch sensitivity, not used to change predictions.",
+  "official_bundle_replay_passed": true
+}

@@ -1,0 +1,860 @@
+{
+  "protocol": {
+    "seed": 42,
+    "modes": [
+      "global",
+      "cdr",
+      "global_constant",
+      "global_cdr"
+    ],
+    "config": {
+      "manifest": "data/manifests/papila_morphology.csv",
+      "split_manifest": "data/manifests/papila_manifest.csv",
+      "mask_dir": "data/cache/masks_256",
+      "output_dir": "outputs/clinical_oof_v2_seed42_20261015_run02",
+      "seeds": [
+        42
+      ],
+      "split_seed": 42,
+      "calibration_folds": 5,
+      "outer_folds": 5,
+      "inner_folds": 3,
+      "segmenter_epochs": 35,
+      "global_epochs": 35,
+      "head_epochs": 40,
+      "batch_size": 16,
+      "workers": 2,
+      "threads": 2,
+      "device": "cuda",
+      "pretrained": true,
+      "segmenter_lr": 0.001,
+      "global_lr": 0.0001,
+      "head_lr": 0.001,
+      "weight_decay": 0.01
+    },
+    "preprocessing": {
+      "geometry": "center_square_pad_then_resize",
+      "padding_rgb": [
+        0,
+        0,
+        0
+      ],
+      "resize_interpolation": "opencv_linear",
+      "decoder": "PIL_RGB",
+      "global_size": 224,
+      "segmenter_size": 256,
+      "mean": [
+        0.485,
+        0.456,
+        0.406
+      ],
+      "std": [
+        0.229,
+        0.224,
+        0.225
+      ],
+      "mask_threshold": 0.5,
+      "cdr": "largest_component_cup_inside_disc_vertical_span"
+    },
+    "source_bundle_sha256": "abff4d7ab2dbc8309a1220745004586a6e693fb7e7cb97fe83355e0f125f2f51",
+    "source_roles_sha256": "a24353dc7cb45212743a010127f07ef8d812446acce8a7e9158f997f709c593e",
+    "source_cdr_sha256": "84b33577971b03dc2b3658d5824b1f9218ae9fdfb428f42d90f60ed7d7206497",
+    "source_features_sha256": "b9e3bae129d0ad77b02911cca9356bdbef1b340a563c19fc29cd7b7f8ea9cf2d",
+    "refuge_manifest_sha256": "94ee94b3a4ca858649612e0869f4f5969004a5dc2004e8858cd19745e5225ca4",
+    "bootstrap_replicates": 2000,
+    "selection": "40 epochs per new head; source val AUC, tie-break BCE; existing fusion reused",
+    "calibration": "separate source calibration role; Platt logistic regression",
+    "threshold": "source validation finite Youden threshold on raw probability",
+    "cdr_head": "Dropout(0.2), Linear(1,1); no LayerNorm(1), which erases scalar input",
+    "constant_control": "Global features plus zero standardized CDR; same architecture and initialization as fusion",
+    "external_fit": false,
+    "environment": {
+      "python": "3.13.11",
+      "packages": {
+        "torch": "2.14.0",
+        "torchvision": "0.29.0",
+        "timm": "1.0.30",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scikit-learn": "1.9.1",
+        "scipy": "1.18.1",
+        "albumentations": "2.0.8",
+        "opencv-python": "5.0.0.93",
+        "Pillow": "12.3.0"
+      },
+      "cuda_available": true,
+      "cuda_version": "13.0",
+      "cudnn_version": 92400,
+      "deterministic_algorithms": false,
+      "cudnn_deterministic": true,
+      "cudnn_benchmark": false,
+      "float32_matmul_precision": "highest",
+      "cuda_matmul_allow_tf32": false
+    },
+    "code_sha256": {
+      "/home/dekii2275/Glaucoma-Detection/src/run_frozen_ablation.py": "aa1adf964c93170a9a25de01e9f9f2cf0b77479a5d15023527bfba9450b50014",
+      "src/clinical_training.py": "4b1d943860c640bdebfefacf8876791ee84f4b69fd0830b03d99c647d14d1faf"
+    }
+  },
+  "frozen_models": {
+    "global": {
+      "checkpoint_sha256": "f3d9942f6dbd3a90f0a5d92176d9b673fb7a1b02335413ee0dd0dcd173624415",
+      "threshold": 0.3834659457206726,
+      "selected_epoch": 5,
+      "trainable_parameters": 3073,
+      "calibrator_coefficient": 0.4440014064311981,
+      "calibrator_intercept": -0.8307275772094727
+    },
+    "cdr": {
+      "checkpoint_sha256": "f60feb7256a998c1aa01c3f1011c7408da3499de979ef886dd17d7d871b0a1ee",
+      "threshold": 0.702540934085846,
+      "selected_epoch": 40,
+      "trainable_parameters": 2,
+      "calibrator_coefficient": 1.0617238283157349,
+      "calibrator_intercept": -1.7957212924957275
+    },
+    "global_constant": {
+      "checkpoint_sha256": "a2804bd2f8c55d30a55d0438cc8c91d1f11faf6b75f529f835e0a00165be35a0",
+      "threshold": 0.3381338119506836,
+      "selected_epoch": 8,
+      "trainable_parameters": 3076,
+      "calibrator_coefficient": 0.3930768370628357,
+      "calibrator_intercept": -0.875544548034668
+    },
+    "global_cdr": {
+      "checkpoint_sha256": "3052a70bf5366c28988a8eb15d6e845f7af43ce50f811a98ca87c72915486fbe",
+      "threshold": 0.5735082626342773,
+      "selected_epoch": 9,
+      "trainable_parameters": 3076,
+      "calibrator_coefficient": 0.3909092843532562,
+      "calibrator_intercept": -0.8289521932601929
+    }
+  },
+  "papila": {
+    "test": {
+      "models": {
+        "global": {
+          "n": 64,
+          "auc": 0.8657616892911011,
+          "brier_calibrated": 0.1116267740726471,
+          "sensitivity": 0.6923076923076923,
+          "specificity": 0.8627450980392157,
+          "positives": 13,
+          "tp": 9,
+          "fn": 4,
+          "tn": 44,
+          "fp": 7
+        },
+        "cdr": {
+          "n": 64,
+          "auc": 0.8815987933634992,
+          "brier_calibrated": 0.11327957361936569,
+          "sensitivity": 0.6153846153846154,
+          "specificity": 0.9803921568627451,
+          "positives": 13,
+          "tp": 8,
+          "fn": 5,
+          "tn": 50,
+          "fp": 1
+        },
+        "global_constant": {
+          "n": 64,
+          "auc": 0.8627450980392157,
+          "brier_calibrated": 0.11350864171981812,
+          "sensitivity": 0.6923076923076923,
+          "specificity": 0.8431372549019608,
+          "positives": 13,
+          "tp": 9,
+          "fn": 4,
+          "tn": 43,
+          "fp": 8
+        },
+        "global_cdr": {
+          "n": 64,
+          "auc": 0.8657616892911011,
+          "brier_calibrated": 0.11117346584796906,
+          "sensitivity": 0.46153846153846156,
+          "specificity": 0.9019607843137255,
+          "positives": 13,
+          "tp": 6,
+          "fn": 7,
+          "tn": 46,
+          "fp": 5
+        }
+      },
+      "paired_comparison": {
+        "method": "paired_percentile_bootstrap",
+        "unit": "patient_id",
+        "requested_replicates": 2000,
+        "valid_replicates": 1999,
+        "seed": 42,
+        "confidence": 0.95,
+        "models": {
+          "global": {
+            "auc_ci95": [
+              0.7467854449472097,
+              0.9646401718582169
+            ],
+            "delta_auc_vs_global": 0.0,
+            "delta_auc_vs_global_ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "cdr": {
+            "auc_ci95": [
+              0.7110669773982468,
+              0.9875127551020408
+            ],
+            "delta_auc_vs_global": 0.015837104072398134,
+            "delta_auc_vs_global_ci95": [
+              -0.18229745370370368,
+              0.16489311352518887
+            ]
+          },
+          "global_constant": {
+            "auc_ci95": [
+              0.7530448717948718,
+              0.9547579355628891
+            ],
+            "delta_auc_vs_global": -0.003016591251885359,
+            "delta_auc_vs_global_ci95": [
+              -0.02808080808080816,
+              0.02273376623376621
+            ]
+          },
+          "global_cdr": {
+            "auc_ci95": [
+              0.7535022640195054,
+              0.9568978779840849
+            ],
+            "delta_auc_vs_global": 0.0,
+            "delta_auc_vs_global_ci95": [
+              -0.025850926577527612,
+              0.02404317496229263
+            ]
+          }
+        },
+        "fusion_vs_constant": {
+          "delta_auc": 0.003016591251885359,
+          "ci95": [
+            -0.0068203259005145955,
+            0.012857560568086924
+          ]
+        }
+      }
+    },
+    "val": {
+      "models": {
+        "global": {
+          "n": 62,
+          "auc": 0.8131868131868132,
+          "brier_calibrated": 0.1293657124042511,
+          "sensitivity": 0.6923076923076923,
+          "specificity": 0.8571428571428571,
+          "positives": 13,
+          "tp": 9,
+          "fn": 4,
+          "tn": 42,
+          "fp": 7
+        },
+        "cdr": {
+          "n": 62,
+          "auc": 0.9191522762951334,
+          "brier_calibrated": 0.1122576966881752,
+          "sensitivity": 0.7692307692307693,
+          "specificity": 0.9183673469387755,
+          "positives": 13,
+          "tp": 10,
+          "fn": 3,
+          "tn": 45,
+          "fp": 4
+        },
+        "global_constant": {
+          "n": 62,
+          "auc": 0.8178963893249607,
+          "brier_calibrated": 0.13104349374771118,
+          "sensitivity": 0.6923076923076923,
+          "specificity": 0.8571428571428571,
+          "positives": 13,
+          "tp": 9,
+          "fn": 4,
+          "tn": 42,
+          "fp": 7
+        },
+        "global_cdr": {
+          "n": 62,
+          "auc": 0.8241758241758241,
+          "brier_calibrated": 0.12927751243114471,
+          "sensitivity": 0.6153846153846154,
+          "specificity": 0.9183673469387755,
+          "positives": 13,
+          "tp": 8,
+          "fn": 5,
+          "tn": 45,
+          "fp": 4
+        }
+      },
+      "paired_comparison": {
+        "method": "paired_percentile_bootstrap",
+        "unit": "patient_id",
+        "requested_replicates": 2000,
+        "valid_replicates": 2000,
+        "seed": 42,
+        "confidence": 0.95,
+        "models": {
+          "global": {
+            "auc_ci95": [
+              0.6696428571428571,
+              0.9483484042553191
+            ],
+            "delta_auc_vs_global": 0.0,
+            "delta_auc_vs_global_ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "cdr": {
+            "auc_ci95": [
+              0.8217589497920381,
+              0.9816785714285714
+            ],
+            "delta_auc_vs_global": 0.10596546310832022,
+            "delta_auc_vs_global_ci95": [
+              -0.050333199518265745,
+              0.26488256987577646
+            ]
+          },
+          "global_constant": {
+            "auc_ci95": [
+              0.6805546536796537,
+              0.9494997141223556
+            ],
+            "delta_auc_vs_global": 0.004709576138147598,
+            "delta_auc_vs_global_ci95": [
+              -0.010482180293501009,
+              0.028532608695652217
+            ]
+          },
+          "global_cdr": {
+            "auc_ci95": [
+              0.6882938490081347,
+              0.9531950354609929
+            ],
+            "delta_auc_vs_global": 0.01098901098901095,
+            "delta_auc_vs_global_ci95": [
+              -0.007575757575757572,
+              0.03499999999999992
+            ]
+          }
+        },
+        "fusion_vs_constant": {
+          "delta_auc": 0.006279434850863352,
+          "ci95": [
+            -0.011538461538461497,
+            0.028334219858156012
+          ]
+        }
+      }
+    }
+  },
+  "refuge": {
+    "all": {
+      "models": {
+        "global": {
+          "n": 1200,
+          "auc": 0.6877623456790123,
+          "brier_calibrated": 0.1083381399512291,
+          "sensitivity": 0.6583333333333333,
+          "specificity": 0.6527777777777778,
+          "positives": 120,
+          "tp": 79,
+          "fn": 41,
+          "tn": 705,
+          "fp": 375
+        },
+        "cdr": {
+          "n": 1200,
+          "auc": 0.6376774691358025,
+          "brier_calibrated": 0.3126903176307678,
+          "sensitivity": 0.7166666666666667,
+          "specificity": 0.36944444444444446,
+          "positives": 120,
+          "tp": 86,
+          "fn": 34,
+          "tn": 399,
+          "fp": 681
+        },
+        "global_constant": {
+          "n": 1200,
+          "auc": 0.6757638888888888,
+          "brier_calibrated": 0.11431416869163513,
+          "sensitivity": 0.75,
+          "specificity": 0.5064814814814815,
+          "positives": 120,
+          "tp": 90,
+          "fn": 30,
+          "tn": 547,
+          "fp": 533
+        },
+        "global_cdr": {
+          "n": 1200,
+          "auc": 0.6830401234567902,
+          "brier_calibrated": 0.11473419517278671,
+          "sensitivity": 0.5083333333333333,
+          "specificity": 0.7787037037037037,
+          "positives": 120,
+          "tp": 61,
+          "fn": 59,
+          "tn": 841,
+          "fp": 239
+        }
+      },
+      "paired_comparison": {
+        "method": "paired_percentile_bootstrap",
+        "unit": "image",
+        "requested_replicates": 2000,
+        "valid_replicates": 2000,
+        "seed": 42,
+        "confidence": 0.95,
+        "models": {
+          "global": {
+            "auc_ci95": [
+              0.6349545074608425,
+              0.7391145114824824
+            ],
+            "delta_auc_vs_global": 0.0,
+            "delta_auc_vs_global_ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "cdr": {
+            "auc_ci95": [
+              0.582392599738028,
+              0.695968004046757
+            ],
+            "delta_auc_vs_global": -0.05008487654320992,
+            "delta_auc_vs_global_ci95": [
+              -0.12255958246281122,
+              0.024087526369680624
+            ]
+          },
+          "global_constant": {
+            "auc_ci95": [
+              0.6216002388179849,
+              0.7280779344248475
+            ],
+            "delta_auc_vs_global": -0.011998456790123457,
+            "delta_auc_vs_global_ci95": [
+              -0.01810832846547956,
+              -0.00637025769568238
+            ]
+          },
+          "global_cdr": {
+            "auc_ci95": [
+              0.6269695852234745,
+              0.7368996136123993
+            ],
+            "delta_auc_vs_global": -0.004722222222222294,
+            "delta_auc_vs_global_ci95": [
+              -0.018962851211312512,
+              0.010348790472985425
+            ]
+          }
+        },
+        "fusion_vs_constant": {
+          "delta_auc": 0.007276234567901163,
+          "ci95": [
+            -0.006192075818483397,
+            0.021869102104559095
+          ]
+        }
+      },
+      "morphometry": {
+        "n": 1200,
+        "mae_native": 0.2742895593923741,
+        "pearson_r_native": 0.09617995624712855,
+        "empty_disc_n": 0,
+        "zero_cup_n": 159,
+        "pred_mean": 0.5308692337846701,
+        "gt_mean": 0.4756464149164515
+      }
+    },
+    "REFUGE-Validation400": {
+      "models": {
+        "global": {
+          "n": 400,
+          "auc": 0.7165277777777779,
+          "brier_calibrated": 0.09832692891359329,
+          "sensitivity": 0.575,
+          "specificity": 0.7388888888888889,
+          "positives": 40,
+          "tp": 23,
+          "fn": 17,
+          "tn": 266,
+          "fp": 94
+        },
+        "cdr": {
+          "n": 400,
+          "auc": 0.7000347222222222,
+          "brier_calibrated": 0.40176546573638916,
+          "sensitivity": 0.95,
+          "specificity": 0.125,
+          "positives": 40,
+          "tp": 38,
+          "fn": 2,
+          "tn": 45,
+          "fp": 315
+        },
+        "global_constant": {
+          "n": 400,
+          "auc": 0.7019444444444445,
+          "brier_calibrated": 0.10388395935297012,
+          "sensitivity": 0.725,
+          "specificity": 0.6083333333333333,
+          "positives": 40,
+          "tp": 29,
+          "fn": 11,
+          "tn": 219,
+          "fp": 141
+        },
+        "global_cdr": {
+          "n": 400,
+          "auc": 0.7026388888888889,
+          "brier_calibrated": 0.10931482166051865,
+          "sensitivity": 0.5,
+          "specificity": 0.8277777777777777,
+          "positives": 40,
+          "tp": 20,
+          "fn": 20,
+          "tn": 298,
+          "fp": 62
+        }
+      },
+      "paired_comparison": {
+        "method": "paired_percentile_bootstrap",
+        "unit": "image",
+        "requested_replicates": 2000,
+        "valid_replicates": 2000,
+        "seed": 42,
+        "confidence": 0.95,
+        "models": {
+          "global": {
+            "auc_ci95": [
+              0.6236967715538537,
+              0.8024997805023647
+            ],
+            "delta_auc_vs_global": 0.0,
+            "delta_auc_vs_global_ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "cdr": {
+            "auc_ci95": [
+              0.6125966912672925,
+              0.7800812239423476
+            ],
+            "delta_auc_vs_global": -0.01649305555555558,
+            "delta_auc_vs_global_ci95": [
+              -0.12481648210960362,
+              0.09703095509720445
+            ]
+          },
+          "global_constant": {
+            "auc_ci95": [
+              0.6043086210567087,
+              0.7925030633076626
+            ],
+            "delta_auc_vs_global": -0.014583333333333282,
+            "delta_auc_vs_global_ci95": [
+              -0.025798426082517013,
+              -0.003702525071751493
+            ]
+          },
+          "global_cdr": {
+            "auc_ci95": [
+              0.602168638855618,
+              0.7950237062037928
+            ],
+            "delta_auc_vs_global": -0.01388888888888884,
+            "delta_auc_vs_global_ci95": [
+              -0.03441733533269636,
+              0.004883242696980211
+            ]
+          }
+        },
+        "fusion_vs_constant": {
+          "delta_auc": 0.000694444444444442,
+          "ci95": [
+            -0.02003365831117029,
+            0.018166365629106833
+          ]
+        }
+      },
+      "morphometry": {
+        "n": 400,
+        "mae_native": 0.25647758867812515,
+        "pearson_r_native": 0.16950390327282058,
+        "empty_disc_n": 0,
+        "zero_cup_n": 11,
+        "pred_mean": 0.6721402157738565,
+        "gt_mean": 0.4687307841448199
+      }
+    },
+    "Test400": {
+      "models": {
+        "global": {
+          "n": 400,
+          "auc": 0.6902777777777778,
+          "brier_calibrated": 0.09934834390878677,
+          "sensitivity": 0.6,
+          "specificity": 0.7638888888888888,
+          "positives": 40,
+          "tp": 24,
+          "fn": 16,
+          "tn": 275,
+          "fp": 85
+        },
+        "cdr": {
+          "n": 400,
+          "auc": 0.678611111111111,
+          "brier_calibrated": 0.4302263557910919,
+          "sensitivity": 0.9,
+          "specificity": 0.10555555555555556,
+          "positives": 40,
+          "tp": 36,
+          "fn": 4,
+          "tn": 38,
+          "fp": 322
+        },
+        "global_constant": {
+          "n": 400,
+          "auc": 0.6763194444444445,
+          "brier_calibrated": 0.10476751625537872,
+          "sensitivity": 0.675,
+          "specificity": 0.5833333333333334,
+          "positives": 40,
+          "tp": 27,
+          "fn": 13,
+          "tn": 210,
+          "fp": 150
+        },
+        "global_cdr": {
+          "n": 400,
+          "auc": 0.6731250000000001,
+          "brier_calibrated": 0.11029618978500366,
+          "sensitivity": 0.5,
+          "specificity": 0.8305555555555556,
+          "positives": 40,
+          "tp": 20,
+          "fn": 20,
+          "tn": 299,
+          "fp": 61
+        }
+      },
+      "paired_comparison": {
+        "method": "paired_percentile_bootstrap",
+        "unit": "image",
+        "requested_replicates": 2000,
+        "valid_replicates": 2000,
+        "seed": 42,
+        "confidence": 0.95,
+        "models": {
+          "global": {
+            "auc_ci95": [
+              0.5792618010475153,
+              0.7902485033165177
+            ],
+            "delta_auc_vs_global": 0.0,
+            "delta_auc_vs_global_ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "cdr": {
+            "auc_ci95": [
+              0.5806250750886046,
+              0.7691371897596249
+            ],
+            "delta_auc_vs_global": -0.011666666666666603,
+            "delta_auc_vs_global_ci95": [
+              -0.10854699045004138,
+              0.09094306216032606
+            ]
+          },
+          "global_constant": {
+            "auc_ci95": [
+              0.5664041270380434,
+              0.7765673926864738
+            ],
+            "delta_auc_vs_global": -0.013958333333333295,
+            "delta_auc_vs_global_ci95": [
+              -0.025900201917270504,
+              -0.003759026566340357
+            ]
+          },
+          "global_cdr": {
+            "auc_ci95": [
+              0.55683948572798,
+              0.7749668890549628
+            ],
+            "delta_auc_vs_global": -0.017152777777777795,
+            "delta_auc_vs_global_ci95": [
+              -0.039603980664984585,
+              0.0018470881540637093
+            ]
+          }
+        },
+        "fusion_vs_constant": {
+          "delta_auc": -0.0031944444444444997,
+          "ci95": [
+            -0.025261779007377617,
+            0.014915833712691957
+          ]
+        }
+      },
+      "morphometry": {
+        "n": 400,
+        "mae_native": 0.263039248360182,
+        "pearson_r_native": 0.25162060904880795,
+        "empty_disc_n": 0,
+        "zero_cup_n": 9,
+        "pred_mean": 0.6924911301532356,
+        "gt_mean": 0.47485819219875125
+      }
+    },
+    "Training400": {
+      "models": {
+        "global": {
+          "n": 400,
+          "auc": 0.6845138888888889,
+          "brier_calibrated": 0.127339169383049,
+          "sensitivity": 0.8,
+          "specificity": 0.45555555555555555,
+          "positives": 40,
+          "tp": 32,
+          "fn": 8,
+          "tn": 164,
+          "fp": 196
+        },
+        "cdr": {
+          "n": 400,
+          "auc": 0.61125,
+          "brier_calibrated": 0.1060791015625,
+          "sensitivity": 0.3,
+          "specificity": 0.8777777777777778,
+          "positives": 40,
+          "tp": 12,
+          "fn": 28,
+          "tn": 316,
+          "fp": 44
+        },
+        "global_constant": {
+          "n": 400,
+          "auc": 0.669513888888889,
+          "brier_calibrated": 0.13429105281829834,
+          "sensitivity": 0.85,
+          "specificity": 0.3277777777777778,
+          "positives": 40,
+          "tp": 34,
+          "fn": 6,
+          "tn": 118,
+          "fp": 242
+        },
+        "global_cdr": {
+          "n": 400,
+          "auc": 0.6679166666666667,
+          "brier_calibrated": 0.12459161132574081,
+          "sensitivity": 0.525,
+          "specificity": 0.6777777777777778,
+          "positives": 40,
+          "tp": 21,
+          "fn": 19,
+          "tn": 244,
+          "fp": 116
+        }
+      },
+      "paired_comparison": {
+        "method": "paired_percentile_bootstrap",
+        "unit": "image",
+        "requested_replicates": 2000,
+        "valid_replicates": 2000,
+        "seed": 42,
+        "confidence": 0.95,
+        "models": {
+          "global": {
+            "auc_ci95": [
+              0.5929304335098742,
+              0.7764033200660296
+            ],
+            "delta_auc_vs_global": 0.0,
+            "delta_auc_vs_global_ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "cdr": {
+            "auc_ci95": [
+              0.5122941368439419,
+              0.7142531707786088
+            ],
+            "delta_auc_vs_global": -0.0732638888888889,
+            "delta_auc_vs_global_ci95": [
+              -0.18414709320008615,
+              0.037137894371421155
+            ]
+          },
+          "global_constant": {
+            "auc_ci95": [
+              0.5760951019814612,
+              0.7630065779382736
+            ],
+            "delta_auc_vs_global": -0.015000000000000013,
+            "delta_auc_vs_global_ci95": [
+              -0.025613849881802857,
+              -0.0043018183300717406
+            ]
+          },
+          "global_cdr": {
+            "auc_ci95": [
+              0.5764566342158534,
+              0.7597068854354411
+            ],
+            "delta_auc_vs_global": -0.016597222222222152,
+            "delta_auc_vs_global_ci95": [
+              -0.03572737873842003,
+              0.0026409801136363206
+            ]
+          }
+        },
+        "fusion_vs_constant": {
+          "delta_auc": -0.0015972222222221388,
+          "ci95": [
+            -0.02072501980817597,
+            0.01740849856248784
+          ]
+        }
+      },
+      "morphometry": {
+        "n": 400,
+        "mae_native": 0.3033518411388151,
+        "pearson_r_native": 0.16792989144163228,
+        "empty_disc_n": 0,
+        "zero_cup_n": 139,
+        "pred_mean": 0.22797635542691844,
+        "gt_mean": 0.4833502684057833
+      }
+    }
+  },
+  "runtime_seconds": 155.97567058700042,
+  "source_fusion_replay_passed": true,
+  "limitations": [
+    "One fixed training seed; bootstrap CIs do not quantify training randomness",
+    "PAPILA test contains only 13 positive images",
+    "REFUGE bootstrap is image-level; patient grouping unavailable",
+    "Source val metrics reflect model and threshold selection",
+    "CDR-only uses scalar logistic head with two parameters"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "global": {
+    "checkpoint_sha256": "f3d9942f6dbd3a90f0a5d92176d9b673fb7a1b02335413ee0dd0dcd173624415",
+    "threshold": 0.3834659457206726,
+    "selected_epoch": 5,
+    "trainable_parameters": 3073,
+    "calibrator_coefficient": 0.4440014064311981,
+    "calibrator_intercept": -0.8307275772094727
+  },
+  "cdr": {
+    "checkpoint_sha256": "f60feb7256a998c1aa01c3f1011c7408da3499de979ef886dd17d7d871b0a1ee",
+    "threshold": 0.702540934085846,
+    "selected_epoch": 40,
+    "trainable_parameters": 2,
+    "calibrator_coefficient": 1.0617238283157349,
+    "calibrator_intercept": -1.7957212924957275
+  },
+  "global_constant": {
+    "checkpoint_sha256": "a2804bd2f8c55d30a55d0438cc8c91d1f11faf6b75f529f835e0a00165be35a0",
+    "threshold": 0.3381338119506836,
+    "selected_epoch": 8,
+    "trainable_parameters": 3076,
+    "calibrator_coefficient": 0.3930768370628357,
+    "calibrator_intercept": -0.875544548034668
+  },
+  "global_cdr": {
+    "checkpoint_sha256": "3052a70bf5366c28988a8eb15d6e845f7af43ce50f811a98ca87c72915486fbe",
+    "threshold": 0.5735082626342773,
+    "selected_epoch": 9,
+    "trainable_parameters": 3076,
+    "calibrator_coefficient": 0.3909092843532562,
+    "calibrator_intercept": -0.8289521932601929
+  }
+}

@@ -1,0 +1,146 @@
+Fitting source-only ablation: global
+head seed=42 epoch=1/40 val_auc=0.77394
+head seed=42 epoch=2/40 val_auc=0.79592
+head seed=42 epoch=3/40 val_auc=0.81005
+head seed=42 epoch=4/40 val_auc=0.80534
+head seed=42 epoch=5/40 val_auc=0.81319
+head seed=42 epoch=6/40 val_auc=0.80691
+head seed=42 epoch=7/40 val_auc=0.80691
+head seed=42 epoch=8/40 val_auc=0.80220
+head seed=42 epoch=9/40 val_auc=0.80691
+head seed=42 epoch=10/40 val_auc=0.80848
+head seed=42 epoch=11/40 val_auc=0.79749
+head seed=42 epoch=12/40 val_auc=0.80220
+head seed=42 epoch=13/40 val_auc=0.80220
+head seed=42 epoch=14/40 val_auc=0.79749
+head seed=42 epoch=15/40 val_auc=0.79749
+head seed=42 epoch=16/40 val_auc=0.79435
+head seed=42 epoch=17/40 val_auc=0.79592
+head seed=42 epoch=18/40 val_auc=0.79592
+head seed=42 epoch=19/40 val_auc=0.79435
+head seed=42 epoch=20/40 val_auc=0.79121
+head seed=42 epoch=21/40 val_auc=0.78964
+head seed=42 epoch=22/40 val_auc=0.79121
+head seed=42 epoch=23/40 val_auc=0.79121
+head seed=42 epoch=24/40 val_auc=0.79121
+head seed=42 epoch=25/40 val_auc=0.79121
+head seed=42 epoch=26/40 val_auc=0.79121
+head seed=42 epoch=27/40 val_auc=0.79121
+head seed=42 epoch=28/40 val_auc=0.79121
+head seed=42 epoch=29/40 val_auc=0.78964
+head seed=42 epoch=30/40 val_auc=0.78964
+head seed=42 epoch=31/40 val_auc=0.78964
+head seed=42 epoch=32/40 val_auc=0.79121
+head seed=42 epoch=33/40 val_auc=0.78964
+head seed=42 epoch=34/40 val_auc=0.79121
+head seed=42 epoch=35/40 val_auc=0.78964
+head seed=42 epoch=36/40 val_auc=0.78964
+head seed=42 epoch=37/40 val_auc=0.78964
+head seed=42 epoch=38/40 val_auc=0.78964
+head seed=42 epoch=39/40 val_auc=0.78964
+head seed=42 epoch=40/40 val_auc=0.78964
+Fitting source-only ablation: cdr
+head seed=42 epoch=1/40 val_auc=0.91915
+head seed=42 epoch=2/40 val_auc=0.91915
+head seed=42 epoch=3/40 val_auc=0.91915
+head seed=42 epoch=4/40 val_auc=0.91915
+head seed=42 epoch=5/40 val_auc=0.91915
+head seed=42 epoch=6/40 val_auc=0.91915
+head seed=42 epoch=7/40 val_auc=0.91915
+head seed=42 epoch=8/40 val_auc=0.91915
+head seed=42 epoch=9/40 val_auc=0.91915
+head seed=42 epoch=10/40 val_auc=0.91915
+head seed=42 epoch=11/40 val_auc=0.91915
+head seed=42 epoch=12/40 val_auc=0.91915
+head seed=42 epoch=13/40 val_auc=0.91915
+head seed=42 epoch=14/40 val_auc=0.91915
+head seed=42 epoch=15/40 val_auc=0.91915
+head seed=42 epoch=16/40 val_auc=0.91915
+head seed=42 epoch=17/40 val_auc=0.91915
+head seed=42 epoch=18/40 val_auc=0.91915
+head seed=42 epoch=19/40 val_auc=0.91915
+head seed=42 epoch=20/40 val_auc=0.91915
+head seed=42 epoch=21/40 val_auc=0.91915
+head seed=42 epoch=22/40 val_auc=0.91915
+head seed=42 epoch=23/40 val_auc=0.91915
+head seed=42 epoch=24/40 val_auc=0.91915
+head seed=42 epoch=25/40 val_auc=0.91915
+head seed=42 epoch=26/40 val_auc=0.91915
+head seed=42 epoch=27/40 val_auc=0.91915
+head seed=42 epoch=28/40 val_auc=0.91915
+head seed=42 epoch=29/40 val_auc=0.91915
+head seed=42 epoch=30/40 val_auc=0.91915
+head seed=42 epoch=31/40 val_auc=0.91915
+head seed=42 epoch=32/40 val_auc=0.91915
+head seed=42 epoch=33/40 val_auc=0.91915
+head seed=42 epoch=34/40 val_auc=0.91915
+head seed=42 epoch=35/40 val_auc=0.91915
+head seed=42 epoch=36/40 val_auc=0.91915
+head seed=42 epoch=37/40 val_auc=0.91915
+head seed=42 epoch=38/40 val_auc=0.91915
+head seed=42 epoch=39/40 val_auc=0.91915
+head seed=42 epoch=40/40 val_auc=0.91915
+Fitting source-only ablation: global_constant
+head seed=42 epoch=1/40 val_auc=0.78650
+head seed=42 epoch=2/40 val_auc=0.79749
+head seed=42 epoch=3/40 val_auc=0.81005
+head seed=42 epoch=4/40 val_auc=0.80377
+head seed=42 epoch=5/40 val_auc=0.81319
+head seed=42 epoch=6/40 val_auc=0.80848
+head seed=42 epoch=7/40 val_auc=0.81633
+head seed=42 epoch=8/40 val_auc=0.81790
+head seed=42 epoch=9/40 val_auc=0.81319
+head seed=42 epoch=10/40 val_auc=0.81476
+head seed=42 epoch=11/40 val_auc=0.80691
+head seed=42 epoch=12/40 val_auc=0.81319
+head seed=42 epoch=13/40 val_auc=0.80691
+head seed=42 epoch=14/40 val_auc=0.79906
+head seed=42 epoch=15/40 val_auc=0.79278
+head seed=42 epoch=16/40 val_auc=0.79435
+head seed=42 epoch=17/40 val_auc=0.79121
+head seed=42 epoch=18/40 val_auc=0.79906
+head seed=42 epoch=19/40 val_auc=0.79435
+head seed=42 epoch=20/40 val_auc=0.79278
+head seed=42 epoch=21/40 val_auc=0.78650
+head seed=42 epoch=22/40 val_auc=0.78807
+head seed=42 epoch=23/40 val_auc=0.78964
+head seed=42 epoch=24/40 val_auc=0.78807
+head seed=42 epoch=25/40 val_auc=0.79121
+head seed=42 epoch=26/40 val_auc=0.79121
+head seed=42 epoch=27/40 val_auc=0.78964
+head seed=42 epoch=28/40 val_auc=0.78964
+head seed=42 epoch=29/40 val_auc=0.78807
+head seed=42 epoch=30/40 val_auc=0.78493
+head seed=42 epoch=31/40 val_auc=0.78493
+head seed=42 epoch=32/40 val_auc=0.78650
+head seed=42 epoch=33/40 val_auc=0.78650
+head seed=42 epoch=34/40 val_auc=0.78493
+head seed=42 epoch=35/40 val_auc=0.78336
+head seed=42 epoch=36/40 val_auc=0.78493
+head seed=42 epoch=37/40 val_auc=0.78493
+head seed=42 epoch=38/40 val_auc=0.78493
+head seed=42 epoch=39/40 val_auc=0.78493
+head seed=42 epoch=40/40 val_auc=0.78493
+All source models/scalers/calibrators/thresholds frozen; starting REFUGE
+REFUGE inference 16/1200
+REFUGE inference 96/1200
+REFUGE inference 176/1200
+REFUGE inference 256/1200
+REFUGE inference 336/1200
+REFUGE inference 416/1200
+REFUGE inference 496/1200
+REFUGE inference 576/1200
+REFUGE inference 656/1200
+REFUGE inference 736/1200
+REFUGE inference 816/1200
+REFUGE inference 896/1200
+REFUGE inference 976/1200
+REFUGE inference 1056/1200
+REFUGE inference 1136/1200
+REFUGE mask evaluation 0/1200
+REFUGE mask evaluation 200/1200
+REFUGE mask evaluation 400/1200
+REFUGE mask evaluation 600/1200
+REFUGE mask evaluation 800/1200
+REFUGE mask evaluation 1000/1200
+{'output': 'outputs/frozen_ablation_seed42_20261015', 'seconds': 155.97567058700042, 'papila_test': {'global': {'n': 64, 'auc': 0.8657616892911011, 'brier_calibrated': 0.1116267740726471, 'sensitivity': 0.6923076923076923, 'specificity': 0.8627450980392157, 'positives': 13, 'tp': 9, 'fn': 4, 'tn': 44, 'fp': 7}, 'cdr': {'n': 64, 'auc': 0.8815987933634992, 'brier_calibrated': 0.11327957361936569, 'sensitivity': 0.6153846153846154, 'specificity': 0.9803921568627451, 'positives': 13, 'tp': 8, 'fn': 5, 'tn': 50, 'fp': 1}, 'global_constant': {'n': 64, 'auc': 0.8627450980392157, 'brier_calibrated': 0.11350864171981812, 'sensitivity': 0.6923076923076923, 'specificity': 0.8431372549019608, 'positives': 13, 'tp': 9, 'fn': 4, 'tn': 43, 'fp': 8}, 'global_cdr': {'n': 64, 'auc': 0.8657616892911011, 'brier_calibrated': 0.11117346584796906, 'sensitivity': 0.46153846153846156, 'specificity': 0.9019607843137255, 'positives': 13, 'tp': 6, 'fn': 7, 'tn': 46, 'fp': 5}}, 'refuge_all': {'global': {'n': 1200, 'auc': 0.6877623456790123, 'brier_calibrated': 0.1083381399512291, 'sensitivity': 0.6583333333333333, 'specificity': 0.6527777777777778, 'positives': 120, 'tp': 79, 'fn': 41, 'tn': 705, 'fp': 375}, 'cdr': {'n': 1200, 'auc': 0.6376774691358025, 'brier_calibrated': 0.3126903176307678, 'sensitivity': 0.7166666666666667, 'specificity': 0.36944444444444446, 'positives': 120, 'tp': 86, 'fn': 34, 'tn': 399, 'fp': 681}, 'global_constant': {'n': 1200, 'auc': 0.6757638888888888, 'brier_calibrated': 0.11431416869163513, 'sensitivity': 0.75, 'specificity': 0.5064814814814815, 'positives': 120, 'tp': 90, 'fn': 30, 'tn': 547, 'fp': 533}, 'global_cdr': {'n': 1200, 'auc': 0.6830401234567902, 'brier_calibrated': 0.11473419517278671, 'sensitivity': 0.5083333333333333, 'specificity': 0.7787037037037037, 'positives': 120, 'tp': 61, 'fn': 59, 'tn': 841, 'fp': 239}}}

@@ -217,7 +217,28 @@ def extract_features(model, frame, config, checkpoint):
             "row_metadata": frame[["image_id", "patient_id", "label", "role"]].to_dict("records")}
 
 
-def fit_fusion(frame, features, cdr, config, seed):
+def head_inputs(features, normalized_cdr, mode="global_cdr"):
+    """Construct prespecified ablations without changing the frozen image models."""
+    if features.ndim != 2 or normalized_cdr.shape != (len(features), 1):
+        raise ValueError("Invalid head feature dimensions")
+    if mode == "global_cdr":
+        return torch.cat([features, normalized_cdr], dim=1)
+    if mode == "global":
+        return features
+    if mode == "cdr":
+        return normalized_cdr
+    if mode == "global_constant":
+        return torch.cat([features, torch.zeros_like(normalized_cdr)], dim=1)
+    raise ValueError(f"Unknown head feature mode: {mode}")
+
+
+def make_head(width, mode):
+    # LayerNorm(1) would erase the only CDR feature; a scalar logistic head
+    # retains it. All modes use the same dropout and optimization budget.
+    return nn.Sequential(nn.Dropout(.2), nn.Linear(1, 1)) if mode == "cdr" else FusionHead(width)
+
+
+def fit_fusion(frame, features, cdr, config, seed, mode="global_cdr"):
     validate_roles(frame)
     seed_run(seed)
     if cdr.image_id.duplicated().any() or set(cdr.image_id) != set(frame.image_id):
@@ -232,10 +253,10 @@ def fit_fusion(frame, features, cdr, config, seed):
     scaler = {"mean": float(train_cdr.mean()), "scale": float(train_cdr.std()) or 1.,
               "fit_image_ids": frame.loc[train, "image_id"].tolist(), "feature": "cdr_pred_oof"}
     normalized = torch.tensor((predicted_cdr - scaler["mean"]) / scaler["scale"], dtype=torch.float32)[:, None]
-    x = torch.cat([features, normalized], dim=1).to(config["device"])
+    x = head_inputs(features, normalized, mode).to(config["device"])
     y = torch.tensor(frame.label.to_numpy(), dtype=torch.float32, device=config["device"])[:, None]
     train_indices, val_indices, cal_indices = [np.flatnonzero(mask) for mask in [train, val, cal]]
-    head = FusionHead(x.shape[1]).to(config["device"])
+    head = make_head(x.shape[1], mode).to(config["device"])
     loader = DataLoader(TensorDataset(x[train_indices], y[train_indices]), batch_size=config["batch_size"],
                         shuffle=True, generator=torch.Generator().manual_seed(seed))
     target = frame.loc[train, "label"].value_counts()
@@ -274,7 +295,7 @@ def fit_fusion(frame, features, cdr, config, seed):
     predictions["prob_calibrated"] = calibrated_probability(logits, calibrator)
     predictions["threshold_applied"] = threshold
     predictions["prediction_binary"] = (predictions.prob_raw >= threshold).astype(int)
-    evidence = {"seed": seed, "selected_epoch": best_epoch, "history": history,
+    evidence = {"seed": seed, "feature_mode": mode, "selected_epoch": best_epoch, "history": history,
                 "train": partition_record(frame[train]), "selection": partition_record(frame[val]),
                 "calibration": partition_record(frame[cal]), "config": config}
     return head, scaler, calibrator, threshold, predictions, evidence
