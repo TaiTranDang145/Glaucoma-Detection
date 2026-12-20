@@ -26,14 +26,16 @@ class DiscBaselineVisualizationTests(unittest.TestCase):
         (self.results_root / "masks").mkdir()
         Image.fromarray(disc).save(self.results_root / "masks" / "od.png")
         Image.fromarray(cup).save(self.results_root / "masks" / "oc.png")
-        self.row = pd.Series({
-            "image_path": "fundus.png",
-            "od_mask_path": "masks/od.png",
-            "oc_mask_path": "masks/oc.png",
-            "cdr": 0.5,
-            "rdr": np.nan,
-            "rdr_status": "unverified_mask_level_definition",
-        })
+        self.row = pd.Series(
+            {
+                "image_path": "fundus.png",
+                "od_mask_path": "masks/od.png",
+                "oc_mask_path": "masks/oc.png",
+                "cdr": 0.5,
+                "rdr": np.nan,
+                "rdr_status": "unverified_mask_level_definition",
+            }
+        )
 
     def tearDown(self):
         self.temporary.cleanup()

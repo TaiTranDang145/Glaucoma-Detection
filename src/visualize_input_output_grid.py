@@ -6,21 +6,23 @@ Sample: RET025OS (True GON+, Severe cupping, predicted P(GON+) = 99.8%, CDR = 0.
 """
 
 import os
-from pathlib import Path
 import shutil
+import sys
+from pathlib import Path
+
 import cv2
-import matplotlib.pyplot as plt
 import matplotlib.patches as patches
-from matplotlib.lines import Line2D
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
+from matplotlib.lines import Line2D
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.models.segmenter import MobileNetV3UNet
 from src.train_segmenter import compute_predicted_cdr, keep_largest_component
+
 
 def generate_visualization():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -112,11 +114,35 @@ def generate_visualization():
     norm_dist = ((X - cx) / rx) ** 2 + ((Y - cy) / ry) ** 2
     retina_mask = np.clip((1.0 - norm_dist) * 150.0 + 0.5, 0.0, 1.0)[:, :, None]
 
-    img_disp_white = (img_disp.astype(np.float32) * retina_mask + 255.0 * (1.0 - retina_mask)).astype(np.uint8)
-    cv2.ellipse(img_disp_white, (int(cx), int(cy)), (int(rx), int(ry)), 0, 0, 360, (203, 213, 225), 2, cv2.LINE_AA)
+    img_disp_white = (
+        img_disp.astype(np.float32) * retina_mask + 255.0 * (1.0 - retina_mask)
+    ).astype(np.uint8)
+    cv2.ellipse(
+        img_disp_white,
+        (int(cx), int(cy)),
+        (int(rx), int(ry)),
+        0,
+        0,
+        360,
+        (203, 213, 225),
+        2,
+        cv2.LINE_AA,
+    )
 
-    annotated_white = (annotated.astype(np.float32) * retina_mask + 255.0 * (1.0 - retina_mask)).astype(np.uint8)
-    cv2.ellipse(annotated_white, (int(cx), int(cy)), (int(rx), int(ry)), 0, 0, 360, (203, 213, 225), 2, cv2.LINE_AA)
+    annotated_white = (
+        annotated.astype(np.float32) * retina_mask + 255.0 * (1.0 - retina_mask)
+    ).astype(np.uint8)
+    cv2.ellipse(
+        annotated_white,
+        (int(cx), int(cy)),
+        (int(rx), int(ry)),
+        0,
+        0,
+        360,
+        (203, 213, 225),
+        2,
+        cv2.LINE_AA,
+    )
 
     # Embed insets into the display images directly in OpenCV
     inset_size = 320
@@ -125,14 +151,18 @@ def generate_visualization():
     # Panel 1 display image
     p1_img = img_disp_white.copy()
     crop_raw_resized = cv2.resize(crop_raw, (inset_size, inset_size))
-    p1_img[inset_y:inset_y+inset_size, inset_x:inset_x+inset_size] = crop_raw_resized
-    cv2.rectangle(p1_img, (inset_x, inset_y), (inset_x+inset_size, inset_y+inset_size), (245, 158, 11), 3)
+    p1_img[inset_y : inset_y + inset_size, inset_x : inset_x + inset_size] = crop_raw_resized
+    cv2.rectangle(
+        p1_img, (inset_x, inset_y), (inset_x + inset_size, inset_y + inset_size), (245, 158, 11), 3
+    )
 
     # Panel 2 display image
     p2_img = annotated_white.copy()
     crop_ann_resized = cv2.resize(crop_annotated, (inset_size, inset_size))
-    p2_img[inset_y:inset_y+inset_size, inset_x:inset_x+inset_size] = crop_ann_resized
-    cv2.rectangle(p2_img, (inset_x, inset_y), (inset_x+inset_size, inset_y+inset_size), (16, 185, 129), 3)
+    p2_img[inset_y : inset_y + inset_size, inset_x : inset_x + inset_size] = crop_ann_resized
+    cv2.rectangle(
+        p2_img, (inset_x, inset_y), (inset_x + inset_size, inset_y + inset_size), (16, 185, 129), 3
+    )
 
     # Model prediction metrics for RET025OS
     prob_gon = 0.998
@@ -151,7 +181,7 @@ def generate_visualization():
         "│           CLINICAL DECISION & MORPHOMETRY REPORT       │\n"
         "├────────────────────────────────────────────────────────┤\n"
         f"│  • AI Classification : {diagnosis:<31}│\n"
-        f"│  • Predicted Prob    : P(GON+) = {prob_gon*100:.1f}% [HIGH CONFIDENCE]   │\n"
+        f"│  • Predicted Prob    : P(GON+) = {prob_gon * 100:.1f}% [HIGH CONFIDENCE]   │\n"
         f"│  • Vertical CDR (vCDR): {cdr_val:.2f} (Threshold: > 0.41)       │\n"
         f"│  • Clinical Status   : {risk_level:<31}│\n"
         f"│  • Operating Point   : τ = {thresh:.3f} (Val Youden's J)         │\n"
@@ -182,39 +212,77 @@ def generate_visualization():
 
     # OD ROI Bounding Box on Input
     rect_roi = patches.Rectangle(
-        (cx_min, cy_min), cx_max - cx_min, cy_max - cy_min,
-        linewidth=2.5, edgecolor="#D97706", facecolor="none", linestyle="--", alpha=0.95
+        (cx_min, cy_min),
+        cx_max - cx_min,
+        cy_max - cy_min,
+        linewidth=2.5,
+        edgecolor="#D97706",
+        facecolor="none",
+        linestyle="--",
+        alpha=0.95,
     )
     ax0.add_patch(rect_roi)
     ax0.text(
-        cx_min, cy_min - 12,
+        cx_min,
+        cy_min - 12,
         "OPTIC DISC REGION (ROI)",
-        color="#B45309", fontsize=11, fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.3", facecolor="#FFFFFF", edgecolor="#D97706", linewidth=1.5, alpha=0.98)
+        color="#B45309",
+        fontsize=11,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="round,pad=0.3",
+            facecolor="#FFFFFF",
+            edgecolor="#D97706",
+            linewidth=1.5,
+            alpha=0.98,
+        ),
     )
 
     # Inset label
     ax0.text(
-        inset_x + 12, inset_y + 28,
+        inset_x + 12,
+        inset_y + 28,
         "ZOOM-IN: OPTIC DISC (RAW)",
-        color="#B45309", fontsize=10.5, fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.3", facecolor="#FFFFFF", edgecolor="#D97706", linewidth=1.5, alpha=0.98)
+        color="#B45309",
+        fontsize=10.5,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="round,pad=0.3",
+            facecolor="#FFFFFF",
+            edgecolor="#D97706",
+            linewidth=1.5,
+            alpha=0.98,
+        ),
     )
 
     # Title Banner for Panel 1 (Clean white theme)
     ax0.text(
-        30, 48,
+        30,
+        48,
         "(1) INPUT: COLOR FUNDUS PHOTOGRAPHY",
-        color="#0F172A", fontsize=14, fontweight="bold",
-        bbox=dict(boxstyle="square,pad=0.45", facecolor="#F8FAFC", edgecolor="#0284C7", linewidth=2.0)
+        color="#0F172A",
+        fontsize=14,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="square,pad=0.45", facecolor="#F8FAFC", edgecolor="#0284C7", linewidth=2.0
+        ),
     )
 
     # Metadata Badge
     ax0.text(
-        30, disp_size - 40,
+        30,
+        disp_size - 40,
         meta_text,
-        color="#1E293B", fontsize=10.5, fontweight="medium",
-        bbox=dict(boxstyle="round,pad=0.5", facecolor="#FFFFFF", edgecolor="#94A3B8", linewidth=1.5, alpha=0.98)
+        color="#1E293B",
+        fontsize=10.5,
+        fontweight="medium",
+        bbox=dict(
+            boxstyle="round,pad=0.5",
+            facecolor="#FFFFFF",
+            edgecolor="#94A3B8",
+            linewidth=1.5,
+            alpha=0.98,
+        ),
     )
 
     # ── PANEL 2: ANNOTATED OUTPUT IMAGE ──────────────────────────────────────────
@@ -227,66 +295,137 @@ def generate_visualization():
 
     # Calipers on main image
     caliper_x = d_xcenter + 85
-    ax1.plot([caliper_x, caliper_x], [c_ymin, c_ymax], color="#F59E0B", linewidth=3.5, solid_capstyle="round")
+    ax1.plot(
+        [caliper_x, caliper_x],
+        [c_ymin, c_ymax],
+        color="#F59E0B",
+        linewidth=3.5,
+        solid_capstyle="round",
+    )
     ax1.plot([caliper_x - 10, caliper_x + 10], [c_ymin, c_ymin], color="#F59E0B", linewidth=2.5)
     ax1.plot([caliper_x - 10, caliper_x + 10], [c_ymax, c_ymax], color="#F59E0B", linewidth=2.5)
 
     caliper_x_d = d_xcenter + 145
-    ax1.plot([caliper_x_d, caliper_x_d], [d_ymin, d_ymax], color="#16A34A", linewidth=3.5, solid_capstyle="round")
+    ax1.plot(
+        [caliper_x_d, caliper_x_d],
+        [d_ymin, d_ymax],
+        color="#16A34A",
+        linewidth=3.5,
+        solid_capstyle="round",
+    )
     ax1.plot([caliper_x_d - 10, caliper_x_d + 10], [d_ymin, d_ymin], color="#16A34A", linewidth=2.5)
     ax1.plot([caliper_x_d - 10, caliper_x_d + 10], [d_ymax, d_ymax], color="#16A34A", linewidth=2.5)
 
     # Caliper Labels (Non-overlapping, white pills)
     ax1.text(
-        caliper_x - 14, (c_ymin + c_ymax) / 2,
+        caliper_x - 14,
+        (c_ymin + c_ymax) / 2,
         f"h_cup\n{hc}px",
-        color="#B45309", fontsize=9.5, fontweight="bold", ha="right", va="center",
-        bbox=dict(boxstyle="round,pad=0.25", facecolor="#FFFFFF", edgecolor="#F59E0B", linewidth=1.5, alpha=0.98)
+        color="#B45309",
+        fontsize=9.5,
+        fontweight="bold",
+        ha="right",
+        va="center",
+        bbox=dict(
+            boxstyle="round,pad=0.25",
+            facecolor="#FFFFFF",
+            edgecolor="#F59E0B",
+            linewidth=1.5,
+            alpha=0.98,
+        ),
     )
     ax1.text(
-        caliper_x_d + 14, (d_ymin + d_ymax) / 2,
+        caliper_x_d + 14,
+        (d_ymin + d_ymax) / 2,
         f"h_disc\n{hd}px",
-        color="#15803D", fontsize=9.5, fontweight="bold", ha="left", va="center",
-        bbox=dict(boxstyle="round,pad=0.25", facecolor="#FFFFFF", edgecolor="#16A34A", linewidth=1.5, alpha=0.98)
+        color="#15803D",
+        fontsize=9.5,
+        fontweight="bold",
+        ha="left",
+        va="center",
+        bbox=dict(
+            boxstyle="round,pad=0.25",
+            facecolor="#FFFFFF",
+            edgecolor="#16A34A",
+            linewidth=1.5,
+            alpha=0.98,
+        ),
     )
 
     # Inset labels on Panel 2
     ax1.text(
-        inset_x + 12, inset_y + 28,
+        inset_x + 12,
+        inset_y + 28,
         "ZOOM-IN: ANNOTATED OD / OC",
-        color="#047857", fontsize=10.5, fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.3", facecolor="#FFFFFF", edgecolor="#10B981", linewidth=1.5, alpha=0.98)
+        color="#047857",
+        fontsize=10.5,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="round,pad=0.3",
+            facecolor="#FFFFFF",
+            edgecolor="#10B981",
+            linewidth=1.5,
+            alpha=0.98,
+        ),
     )
     ax1.text(
-        inset_x + 12, inset_y + inset_size - 22,
+        inset_x + 12,
+        inset_y + inset_size - 22,
         f"Measured Vertical CDR = {cdr_val:.2f}",
-        color="#FFFFFF", fontsize=10.5, fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.35", facecolor="#DC2626", edgecolor="#B91C1C", linewidth=1.2, alpha=0.98)
+        color="#FFFFFF",
+        fontsize=10.5,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="round,pad=0.35",
+            facecolor="#DC2626",
+            edgecolor="#B91C1C",
+            linewidth=1.2,
+            alpha=0.98,
+        ),
     )
 
     # Title Banner for Panel 2
     ax1.text(
-        30, 48,
+        30,
+        48,
         "(2) OUTPUT: CLINICAL-AWARE PIPELINE ANNOTATION (M5a-auto-OOF)",
-        color="#0F172A", fontsize=14, fontweight="bold",
-        bbox=dict(boxstyle="square,pad=0.45", facecolor="#F8FAFC", edgecolor="#10B981", linewidth=2.0)
+        color="#0F172A",
+        fontsize=14,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="square,pad=0.45", facecolor="#F8FAFC", edgecolor="#10B981", linewidth=2.0
+        ),
     )
 
     # Diagnostic HUD Box (Bottom-Left, White Card with Red Alert Border)
     ax1.text(
-        30, disp_size - 40,
+        30,
+        disp_size - 40,
         hud_text,
         family="monospace",
-        color="#0F172A", fontsize=9.2, fontweight="medium", va="bottom",
-        bbox=dict(boxstyle="round,pad=0.6", facecolor="#FFFFFF", edgecolor="#DC2626", linewidth=2.2, alpha=0.98)
+        color="#0F172A",
+        fontsize=9.2,
+        fontweight="medium",
+        va="bottom",
+        bbox=dict(
+            boxstyle="round,pad=0.6",
+            facecolor="#FFFFFF",
+            edgecolor="#DC2626",
+            linewidth=2.2,
+            alpha=0.98,
+        ),
     )
 
     # Legend at bottom right (below inset, White Card)
     ax1.legend(
-        handles=legend_elements, loc="center right",
+        handles=legend_elements,
+        loc="center right",
         bbox_to_anchor=(0.96, 0.45),
-        facecolor="#FFFFFF", edgecolor="#CBD5E1", labelcolor="#0F172A",
-        fontsize=9.5, framealpha=0.98
+        facecolor="#FFFFFF",
+        edgecolor="#CBD5E1",
+        labelcolor="#0F172A",
+        fontsize=9.5,
+        framealpha=0.98,
     )
 
     # Save 2x1 grid
@@ -299,7 +438,13 @@ def generate_visualization():
 
     # Optionally copy to artifacts directory if available
     artifact_env = os.environ.get("ANTIGRAVITY_ARTIFACT_DIR")
-    artifact_dir = Path(artifact_env) if artifact_env else Path("/home/dekii2275/.gemini/antigravity-ide/brain/71125d97-fcba-4816-8c2c-08749fdea017")
+    artifact_dir = (
+        Path(artifact_env)
+        if artifact_env
+        else Path(
+            "/home/dekii2275/.gemini/antigravity-ide/brain/71125d97-fcba-4816-8c2c-08749fdea017"
+        )
+    )
     if artifact_dir.is_dir():
         artifact_copy = artifact_dir / "input_vs_output_2x1_grid.png"
         shutil.copyfile(out_file, artifact_copy)
@@ -319,29 +464,71 @@ def generate_visualization():
     axes2[0].axis("off")
 
     rect_roi2 = patches.Rectangle(
-        (cx_min, cy_min), cx_max - cx_min, cy_max - cy_min,
-        linewidth=2.5, edgecolor="#D97706", facecolor="none", linestyle="--", alpha=0.95
+        (cx_min, cy_min),
+        cx_max - cx_min,
+        cy_max - cy_min,
+        linewidth=2.5,
+        edgecolor="#D97706",
+        facecolor="none",
+        linestyle="--",
+        alpha=0.95,
     )
     axes2[0].add_patch(rect_roi2)
     axes2[0].text(
-        cx_min, cy_min - 12, "OPTIC DISC ROI",
-        color="#B45309", fontsize=10, fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.25", facecolor="#FFFFFF", edgecolor="#D97706", linewidth=1.5, alpha=0.98)
+        cx_min,
+        cy_min - 12,
+        "OPTIC DISC ROI",
+        color="#B45309",
+        fontsize=10,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="round,pad=0.25",
+            facecolor="#FFFFFF",
+            edgecolor="#D97706",
+            linewidth=1.5,
+            alpha=0.98,
+        ),
     )
     axes2[0].text(
-        inset_x + 12, inset_y + 28, "ZOOM-IN: OPTIC DISC (RAW)",
-        color="#B45309", fontsize=10, fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.3", facecolor="#FFFFFF", edgecolor="#D97706", linewidth=1.5, alpha=0.98)
+        inset_x + 12,
+        inset_y + 28,
+        "ZOOM-IN: OPTIC DISC (RAW)",
+        color="#B45309",
+        fontsize=10,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="round,pad=0.3",
+            facecolor="#FFFFFF",
+            edgecolor="#D97706",
+            linewidth=1.5,
+            alpha=0.98,
+        ),
     )
     axes2[0].text(
-        25, 45, "(A) INPUT: COLOR FUNDUS PHOTOGRAPHY",
-        color="#0F172A", fontsize=13, fontweight="bold",
-        bbox=dict(boxstyle="square,pad=0.4", facecolor="#F8FAFC", edgecolor="#0284C7", linewidth=2.0)
+        25,
+        45,
+        "(A) INPUT: COLOR FUNDUS PHOTOGRAPHY",
+        color="#0F172A",
+        fontsize=13,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="square,pad=0.4", facecolor="#F8FAFC", edgecolor="#0284C7", linewidth=2.0
+        ),
     )
     axes2[0].text(
-        25, disp_size - 40, meta_text,
-        color="#1E293B", fontsize=9.5, fontweight="medium",
-        bbox=dict(boxstyle="round,pad=0.5", facecolor="#FFFFFF", edgecolor="#94A3B8", linewidth=1.5, alpha=0.98)
+        25,
+        disp_size - 40,
+        meta_text,
+        color="#1E293B",
+        fontsize=9.5,
+        fontweight="medium",
+        bbox=dict(
+            boxstyle="round,pad=0.5",
+            facecolor="#FFFFFF",
+            edgecolor="#94A3B8",
+            linewidth=1.5,
+            alpha=0.98,
+        ),
     )
 
     # Right: Output
@@ -351,49 +538,135 @@ def generate_visualization():
     axes2[1].set_ylim(disp_size, 0)
     axes2[1].axis("off")
 
-    axes2[1].plot([caliper_x, caliper_x], [c_ymin, c_ymax], color="#F59E0B", linewidth=3.5, solid_capstyle="round")
-    axes2[1].plot([caliper_x - 10, caliper_x + 10], [c_ymin, c_ymin], color="#F59E0B", linewidth=2.5)
-    axes2[1].plot([caliper_x - 10, caliper_x + 10], [c_ymax, c_ymax], color="#F59E0B", linewidth=2.5)
+    axes2[1].plot(
+        [caliper_x, caliper_x],
+        [c_ymin, c_ymax],
+        color="#F59E0B",
+        linewidth=3.5,
+        solid_capstyle="round",
+    )
+    axes2[1].plot(
+        [caliper_x - 10, caliper_x + 10], [c_ymin, c_ymin], color="#F59E0B", linewidth=2.5
+    )
+    axes2[1].plot(
+        [caliper_x - 10, caliper_x + 10], [c_ymax, c_ymax], color="#F59E0B", linewidth=2.5
+    )
 
-    axes2[1].plot([caliper_x_d, caliper_x_d], [d_ymin, d_ymax], color="#16A34A", linewidth=3.5, solid_capstyle="round")
-    axes2[1].plot([caliper_x_d - 10, caliper_x_d + 10], [d_ymin, d_ymin], color="#16A34A", linewidth=2.5)
-    axes2[1].plot([caliper_x_d - 10, caliper_x_d + 10], [d_ymax, d_ymax], color="#16A34A", linewidth=2.5)
+    axes2[1].plot(
+        [caliper_x_d, caliper_x_d],
+        [d_ymin, d_ymax],
+        color="#16A34A",
+        linewidth=3.5,
+        solid_capstyle="round",
+    )
+    axes2[1].plot(
+        [caliper_x_d - 10, caliper_x_d + 10], [d_ymin, d_ymin], color="#16A34A", linewidth=2.5
+    )
+    axes2[1].plot(
+        [caliper_x_d - 10, caliper_x_d + 10], [d_ymax, d_ymax], color="#16A34A", linewidth=2.5
+    )
 
     axes2[1].text(
-        caliper_x - 14, (c_ymin + c_ymax) / 2, f"h_cup\n{hc}px",
-        color="#B45309", fontsize=9.5, fontweight="bold", ha="right", va="center",
-        bbox=dict(boxstyle="round,pad=0.25", facecolor="#FFFFFF", edgecolor="#F59E0B", linewidth=1.5, alpha=0.98)
+        caliper_x - 14,
+        (c_ymin + c_ymax) / 2,
+        f"h_cup\n{hc}px",
+        color="#B45309",
+        fontsize=9.5,
+        fontweight="bold",
+        ha="right",
+        va="center",
+        bbox=dict(
+            boxstyle="round,pad=0.25",
+            facecolor="#FFFFFF",
+            edgecolor="#F59E0B",
+            linewidth=1.5,
+            alpha=0.98,
+        ),
     )
     axes2[1].text(
-        caliper_x_d + 14, (d_ymin + d_ymax) / 2, f"h_disc\n{hd}px",
-        color="#15803D", fontsize=9.5, fontweight="bold", ha="left", va="center",
-        bbox=dict(boxstyle="round,pad=0.25", facecolor="#FFFFFF", edgecolor="#16A34A", linewidth=1.5, alpha=0.98)
+        caliper_x_d + 14,
+        (d_ymin + d_ymax) / 2,
+        f"h_disc\n{hd}px",
+        color="#15803D",
+        fontsize=9.5,
+        fontweight="bold",
+        ha="left",
+        va="center",
+        bbox=dict(
+            boxstyle="round,pad=0.25",
+            facecolor="#FFFFFF",
+            edgecolor="#16A34A",
+            linewidth=1.5,
+            alpha=0.98,
+        ),
     )
     axes2[1].text(
-        inset_x + 12, inset_y + 28, "ZOOM-IN: ANNOTATED OD / OC",
-        color="#047857", fontsize=10, fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.3", facecolor="#FFFFFF", edgecolor="#10B981", linewidth=1.5, alpha=0.98)
+        inset_x + 12,
+        inset_y + 28,
+        "ZOOM-IN: ANNOTATED OD / OC",
+        color="#047857",
+        fontsize=10,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="round,pad=0.3",
+            facecolor="#FFFFFF",
+            edgecolor="#10B981",
+            linewidth=1.5,
+            alpha=0.98,
+        ),
     )
     axes2[1].text(
-        inset_x + 12, inset_y + inset_size - 22, f"Measured Vertical CDR = {cdr_val:.2f}",
-        color="#FFFFFF", fontsize=10, fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.35", facecolor="#DC2626", edgecolor="#B91C1C", linewidth=1.2, alpha=0.98)
+        inset_x + 12,
+        inset_y + inset_size - 22,
+        f"Measured Vertical CDR = {cdr_val:.2f}",
+        color="#FFFFFF",
+        fontsize=10,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="round,pad=0.35",
+            facecolor="#DC2626",
+            edgecolor="#B91C1C",
+            linewidth=1.2,
+            alpha=0.98,
+        ),
     )
     axes2[1].text(
-        25, 45, "(B) OUTPUT: CLINICAL-AWARE PIPELINE ANNOTATION",
-        color="#0F172A", fontsize=13, fontweight="bold",
-        bbox=dict(boxstyle="square,pad=0.4", facecolor="#F8FAFC", edgecolor="#10B981", linewidth=2.0)
+        25,
+        45,
+        "(B) OUTPUT: CLINICAL-AWARE PIPELINE ANNOTATION",
+        color="#0F172A",
+        fontsize=13,
+        fontweight="bold",
+        bbox=dict(
+            boxstyle="square,pad=0.4", facecolor="#F8FAFC", edgecolor="#10B981", linewidth=2.0
+        ),
     )
     axes2[1].text(
-        25, disp_size - 30, hud_text, family="monospace",
-        color="#0F172A", fontsize=8.2, fontweight="medium", va="bottom",
-        bbox=dict(boxstyle="round,pad=0.5", facecolor="#FFFFFF", edgecolor="#DC2626", linewidth=2.0, alpha=0.98)
+        25,
+        disp_size - 30,
+        hud_text,
+        family="monospace",
+        color="#0F172A",
+        fontsize=8.2,
+        fontweight="medium",
+        va="bottom",
+        bbox=dict(
+            boxstyle="round,pad=0.5",
+            facecolor="#FFFFFF",
+            edgecolor="#DC2626",
+            linewidth=2.0,
+            alpha=0.98,
+        ),
     )
     axes2[1].legend(
-        handles=legend_elements, loc="center right",
+        handles=legend_elements,
+        loc="center right",
         bbox_to_anchor=(0.96, 0.45),
-        facecolor="#FFFFFF", edgecolor="#CBD5E1", labelcolor="#0F172A",
-        fontsize=9.5, framealpha=0.98
+        facecolor="#FFFFFF",
+        edgecolor="#CBD5E1",
+        labelcolor="#0F172A",
+        fontsize=9.5,
+        framealpha=0.98,
     )
 
     out_file_h = out_dir / "input_vs_output_side_by_side.png"
@@ -403,6 +676,7 @@ def generate_visualization():
         artifact_copy_h = artifact_dir / "input_vs_output_side_by_side.png"
         shutil.copyfile(out_file_h, artifact_copy_h)
     print(f"Saved white-theme side-by-side figure to: {out_file_h}")
+
 
 if __name__ == "__main__":
     generate_visualization()

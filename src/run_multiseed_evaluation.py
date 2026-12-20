@@ -12,26 +12,23 @@ Strict protocols:
 6. In-depth error analysis and correlation evaluation.
 """
 
-import argparse
 import json
-import os
 import random
 import sys
 from pathlib import Path
 from typing import Dict, List, Tuple
 
 import albumentations as A
-from albumentations.pytorch import ToTensorV2
 import cv2
 import numpy as np
 import pandas as pd
-from PIL import Image
+import torch
+import torch.nn as nn
+from albumentations.pytorch import ToTensorV2
 from scipy.stats import pearsonr, spearmanr
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, confusion_matrix, roc_auc_score, roc_curve
 from sklearn.preprocessing import StandardScaler
-import torch
-import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset, TensorDataset
 
 # Add project root to path
@@ -39,8 +36,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.models.mobilenetv3 import MobileNetV3Classifier
 
-
 # ── Reproducibility ──────────────────────────────────────────────────────────
+
 
 def seed_everything(seed: int = 42):
     random.seed(seed)
@@ -52,42 +49,47 @@ def seed_everything(seed: int = 42):
 
 
 def seed_worker(worker_id):
-    worker_seed = torch.initial_seed() % (2 ** 32)
+    worker_seed = torch.initial_seed() % (2**32)
     np.random.seed(worker_seed)
     random.seed(worker_seed)
 
 
 # ── Fast Dataset for Pre-cached 256x256 Images ───────────────────────────────
 
+
 def get_transforms(split: str, image_size: int = 224) -> A.Compose:
     mean = (0.485, 0.456, 0.406)
     std = (0.229, 0.224, 0.225)
     if split == "train":
-        return A.Compose([
-            A.Resize(image_size, image_size, interpolation=cv2.INTER_LINEAR),
-            A.HorizontalFlip(p=0.5),
-            A.VerticalFlip(p=0.5),
-            A.Affine(
-                scale=(0.9, 1.1),
-                rotate=(-15, 15),
-                border_mode=cv2.BORDER_CONSTANT,
-                interpolation=cv2.INTER_LINEAR,
-                p=0.5,
-            ),
-            A.RandomBrightnessContrast(
-                brightness_limit=0.2,
-                contrast_limit=0.1,
-                p=0.5,
-            ),
-            A.Normalize(mean=mean, std=std),
-            ToTensorV2(),
-        ])
+        return A.Compose(
+            [
+                A.Resize(image_size, image_size, interpolation=cv2.INTER_LINEAR),
+                A.HorizontalFlip(p=0.5),
+                A.VerticalFlip(p=0.5),
+                A.Affine(
+                    scale=(0.9, 1.1),
+                    rotate=(-15, 15),
+                    border_mode=cv2.BORDER_CONSTANT,
+                    interpolation=cv2.INTER_LINEAR,
+                    p=0.5,
+                ),
+                A.RandomBrightnessContrast(
+                    brightness_limit=0.2,
+                    contrast_limit=0.1,
+                    p=0.5,
+                ),
+                A.Normalize(mean=mean, std=std),
+                ToTensorV2(),
+            ]
+        )
     else:
-        return A.Compose([
-            A.Resize(image_size, image_size, interpolation=cv2.INTER_LINEAR),
-            A.Normalize(mean=mean, std=std),
-            ToTensorV2(),
-        ])
+        return A.Compose(
+            [
+                A.Resize(image_size, image_size, interpolation=cv2.INTER_LINEAR),
+                A.Normalize(mean=mean, std=std),
+                ToTensorV2(),
+            ]
+        )
 
 
 class CachedFundusDataset(Dataset):
@@ -120,6 +122,7 @@ class CachedFundusDataset(Dataset):
 
 
 # ── Bootstrap Confidence Interval Calculations ───────────────────────────────
+
 
 def compute_bootstrap_cis(
     df_eval: pd.DataFrame,
@@ -170,8 +173,12 @@ def compute_paired_patient_bootstrap_delta_auc(
     delta_aucs = []
     for _ in range(n_iterations):
         sampled_patients = np.random.choice(patients, size=n_patients, replace=True)
-        sampled_m2 = pd.concat([df_m2[df_m2["patient_id"] == p] for p in sampled_patients], ignore_index=True)
-        sampled_m5a = pd.concat([df_m5a[df_m5a["patient_id"] == p] for p in sampled_patients], ignore_index=True)
+        sampled_m2 = pd.concat(
+            [df_m2[df_m2["patient_id"] == p] for p in sampled_patients], ignore_index=True
+        )
+        sampled_m5a = pd.concat(
+            [df_m5a[df_m5a["patient_id"] == p] for p in sampled_patients], ignore_index=True
+        )
 
         if len(sampled_m2["label"].unique()) > 1:
             auc_m2 = roc_auc_score(sampled_m2["label"], sampled_m2["prob_raw"])
@@ -181,7 +188,9 @@ def compute_paired_patient_bootstrap_delta_auc(
     delta_aucs = np.array(delta_aucs)
     ci = np.percentile(delta_aucs, [2.5, 97.5]).round(4).tolist()
     mean_delta = float(np.mean(delta_aucs))
-    p_value = float(np.mean(delta_aucs <= 0.0))  # Empirical one-sided p-value: probability Delta AUC <= 0
+    p_value = float(
+        np.mean(delta_aucs <= 0.0)
+    )  # Empirical one-sided p-value: probability Delta AUC <= 0
 
     return {
         "mean_delta_auc": round(mean_delta, 4),
@@ -192,6 +201,7 @@ def compute_paired_patient_bootstrap_delta_auc(
 
 
 # ── Training & Feature Extraction for M2 ─────────────────────────────────────
+
 
 def train_m2_single_seed(
     seed: int,
@@ -219,12 +229,26 @@ def train_m2_single_seed(
     g.manual_seed(seed)
 
     train_loader = DataLoader(
-        train_ds, batch_size=batch_size, shuffle=True,
-        num_workers=4, pin_memory=True, persistent_workers=True,
-        worker_init_fn=seed_worker, generator=g,
+        train_ds,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=4,
+        pin_memory=True,
+        persistent_workers=True,
+        worker_init_fn=seed_worker,
+        generator=g,
     )
-    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=4, pin_memory=True, persistent_workers=True)
-    test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=4, pin_memory=True)
+    val_loader = DataLoader(
+        val_ds,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=4,
+        pin_memory=True,
+        persistent_workers=True,
+    )
+    test_loader = DataLoader(
+        test_ds, batch_size=batch_size, shuffle=False, num_workers=4, pin_memory=True
+    )
 
     model = MobileNetV3Classifier(pretrained=True, dropout_rate=0.2, num_classes=1).to(device)
     pos_weight = torch.tensor([233.0 / 61.0], dtype=torch.float32).to(device)
@@ -274,7 +298,9 @@ def train_m2_single_seed(
         v_probs = 1.0 / (1.0 + np.exp(-np.array(v_logits)))
         v_auc = float(roc_auc_score(v_labels, v_probs))
 
-        is_best = (v_auc > best_val_auc) or (np.isclose(v_auc, best_val_auc) and v_loss < best_val_loss)
+        is_best = (v_auc > best_val_auc) or (
+            np.isclose(v_auc, best_val_auc) and v_loss < best_val_loss
+        )
         if is_best:
             best_val_auc = v_auc
             best_val_loss = v_loss
@@ -302,7 +328,12 @@ def train_m2_single_seed(
     optimal_thresh = float(thresholds[best_j_idx])
 
     # Platt calibrator on Train
-    train_eval_loader = DataLoader(CachedFundusDataset(train_df, cache_dir, val_tf), batch_size=batch_size, shuffle=False, num_workers=4)
+    train_eval_loader = DataLoader(
+        CachedFundusDataset(train_df, cache_dir, val_tf),
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=4,
+    )
     tr_logits = []
     tr_labels = []
     with torch.no_grad():
@@ -324,22 +355,28 @@ def train_m2_single_seed(
             logits = model(imgs).squeeze(-1).cpu().numpy()
             probs = 1.0 / (1.0 + np.exp(-logits))
             for i in range(len(labels)):
-                te_records.append({
-                    "image_id": batch["image_id"][i],
-                    "patient_id": batch["patient_id"][i],
-                    "eye": batch["eye"][i],
-                    "label": int(labels[i]),
-                    "logit": float(logits[i]),
-                    "prob_raw": float(probs[i]),
-                })
+                te_records.append(
+                    {
+                        "image_id": batch["image_id"][i],
+                        "patient_id": batch["patient_id"][i],
+                        "eye": batch["eye"][i],
+                        "label": int(labels[i]),
+                        "logit": float(logits[i]),
+                        "prob_raw": float(probs[i]),
+                    }
+                )
     test_preds_df = pd.DataFrame(te_records)
     test_preds_df["prob_calibrated"] = calibrator.predict_proba(test_preds_df[["logit"]])[:, 1]
     test_preds_df["threshold_applied"] = optimal_thresh
     test_preds_df["prediction_binary"] = (test_preds_df["prob_raw"] >= optimal_thresh).astype(int)
 
     test_auc = float(roc_auc_score(test_preds_df["label"], test_preds_df["prob_raw"]))
-    ci_eye, ci_cluster = compute_bootstrap_cis(test_preds_df, "prob_raw", n_iterations=2000, seed=seed)
-    tn, fp, fn, tp = confusion_matrix(test_preds_df["label"], test_preds_df["prediction_binary"]).ravel()
+    ci_eye, ci_cluster = compute_bootstrap_cis(
+        test_preds_df, "prob_raw", n_iterations=2000, seed=seed
+    )
+    tn, fp, fn, tp = confusion_matrix(
+        test_preds_df["label"], test_preds_df["prediction_binary"]
+    ).ravel()
     sens = float(tp / (tp + fn)) if (tp + fn) > 0 else 0.0
     spec = float(tn / (tn + fp)) if (tn + fp) > 0 else 0.0
     acc = float((tp + tn) / len(test_preds_df))
@@ -374,6 +411,7 @@ def train_m2_single_seed(
 
 
 # ── Training & Evaluation for M5a ────────────────────────────────────────────
+
 
 def train_m5a_single_seed(
     seed: int,
@@ -437,7 +475,9 @@ def train_m5a_single_seed(
             v_probs = torch.sigmoid(v_logits).squeeze(1).cpu().numpy()
             v_auc = float(roc_auc_score(y_val.cpu().numpy(), v_probs))
 
-        is_best = (v_auc > best_val_auc) or (np.isclose(v_auc, best_val_auc) and v_loss < best_val_loss)
+        is_best = (v_auc > best_val_auc) or (
+            np.isclose(v_auc, best_val_auc) and v_loss < best_val_loss
+        )
         if is_best:
             best_val_auc = v_auc
             best_val_loss = v_loss
@@ -479,7 +519,9 @@ def train_m5a_single_seed(
     test_preds_df["prediction_binary"] = (test_probs_raw >= optimal_thresh).astype(int)
 
     test_auc = float(roc_auc_score(test_y, test_probs_raw))
-    ci_eye, ci_cluster = compute_bootstrap_cis(test_preds_df, "prob_raw", n_iterations=2000, seed=seed)
+    ci_eye, ci_cluster = compute_bootstrap_cis(
+        test_preds_df, "prob_raw", n_iterations=2000, seed=seed
+    )
     tn, fp, fn, tp = confusion_matrix(test_y, test_preds_df["prediction_binary"]).ravel()
     sens = float(tp / (tp + fn)) if (tp + fn) > 0 else 0.0
     spec = float(tn / (tn + fp)) if (tn + fp) > 0 else 0.0
@@ -505,11 +547,14 @@ def train_m5a_single_seed(
 
 # ── Main Multi-Seed Execution ────────────────────────────────────────────────
 
+
 def run_multiseed_suite():
     seeds = [42, 123, 2024, 3407, 777]
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"=== Multi-seed Robustness & Paired Bootstrap Suite ===")
-    print(f"Seeds: {seeds} | Compute device: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'})")
+    print("=== Multi-seed Robustness & Paired Bootstrap Suite ===")
+    print(
+        f"Seeds: {seeds} | Compute device: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'})"
+    )
 
     df_manifest = pd.read_csv("data/manifests/papila_morphology.csv")
     cache_dir = Path("data/cache/fundus_256")
@@ -554,14 +599,18 @@ def run_multiseed_suite():
         df_pred_m5a.to_csv(out_base / f"M5a_seed_{s}_test_predictions.csv", index=False)
 
         # Paired bootstrap Delta AUC for this seed
-        paired_dict = compute_paired_patient_bootstrap_delta_auc(df_pred_m2, df_pred_m5a, n_iterations=2000, seed=s)
+        paired_dict = compute_paired_patient_bootstrap_delta_auc(
+            df_pred_m2, df_pred_m5a, n_iterations=2000, seed=s
+        )
         paired_dict["seed"] = s
         paired_dict["m2_auc"] = met_m2["test_auc"]
         paired_dict["m5a_auc"] = met_m5a["test_auc"]
         paired_dict["delta_auc"] = round(met_m5a["test_auc"] - met_m2["test_auc"], 4)
         paired_deltas.append(paired_dict)
 
-        print(f"  Seed {s} -> M2 AUC: {met_m2['test_auc']:.4f} | M5a AUC: {met_m5a['test_auc']:.4f} | Delta AUC: {paired_dict['delta_auc']:+.4f} (Paired CI: {paired_dict['bootstrap_95ci_patient_clustered']})")
+        print(
+            f"  Seed {s} -> M2 AUC: {met_m2['test_auc']:.4f} | M5a AUC: {met_m5a['test_auc']:.4f} | Delta AUC: {paired_dict['delta_auc']:+.4f} (Paired CI: {paired_dict['bootstrap_95ci_patient_clustered']})"
+        )
 
     # ── Aggregate Statistics Across 5 Seeds ──────────────────────────────────
     m2_aucs = [m["test_auc"] for m in m2_results]
@@ -624,8 +673,8 @@ def run_multiseed_suite():
     both_wrong_cases = []
 
     for i in range(len(test_y)):
-        corr_m2 = (bin_m2[i] == test_y[i])
-        corr_m5a = (bin_m5a[i] == test_y[i])
+        corr_m2 = bin_m2[i] == test_y[i]
+        corr_m5a = bin_m5a[i] == test_y[i]
         record = {
             "image_id": image_ids[i],
             "patient_id": patient_ids[i],
@@ -674,13 +723,23 @@ def run_multiseed_suite():
     print("\n" + "=" * 80)
     print("STEP 5 MULTI-SEED SUMMARY (5 SEEDS: 42, 123, 2024, 3407, 777)")
     print("=" * 80)
-    print(f"M2 Global MobileNet:   Mean AUC = {summary['M2_global']['mean_auc']:.4f} ± {summary['M2_global']['std_auc']:.4f} (range: {summary['M2_global']['min_auc']:.4f} - {summary['M2_global']['max_auc']:.4f})")
-    print(f"M5a Global + CDR:      Mean AUC = {summary['M5a_global_cdr']['mean_auc']:.4f} ± {summary['M5a_global_cdr']['std_auc']:.4f} (range: {summary['M5a_global_cdr']['min_auc']:.4f} - {summary['M5a_global_cdr']['max_auc']:.4f})")
-    print(f"Paired Delta AUC:      Mean Delta = {summary['paired_comparison']['mean_delta_auc']:+.4f} ± {summary['paired_comparison']['std_delta_auc']:.4f}")
-    print(f"Ensemble AUC:          M2 = {ens_auc_m2:.4f} | M5a = {ens_auc_m5a:.4f} | Delta = {ens_auc_m5a - ens_auc_m2:+.4f}")
+    print(
+        f"M2 Global MobileNet:   Mean AUC = {summary['M2_global']['mean_auc']:.4f} ± {summary['M2_global']['std_auc']:.4f} (range: {summary['M2_global']['min_auc']:.4f} - {summary['M2_global']['max_auc']:.4f})"
+    )
+    print(
+        f"M5a Global + CDR:      Mean AUC = {summary['M5a_global_cdr']['mean_auc']:.4f} ± {summary['M5a_global_cdr']['std_auc']:.4f} (range: {summary['M5a_global_cdr']['min_auc']:.4f} - {summary['M5a_global_cdr']['max_auc']:.4f})"
+    )
+    print(
+        f"Paired Delta AUC:      Mean Delta = {summary['paired_comparison']['mean_delta_auc']:+.4f} ± {summary['paired_comparison']['std_delta_auc']:.4f}"
+    )
+    print(
+        f"Ensemble AUC:          M2 = {ens_auc_m2:.4f} | M5a = {ens_auc_m5a:.4f} | Delta = {ens_auc_m5a - ens_auc_m2:+.4f}"
+    )
     print(f"Rescue Cases (CDR fixed M2): {len(rescue_cases)} cases")
     print(f"Harmed Cases (M5a broke M2): {len(harmed_cases)} cases")
-    print(f"Correlations: Pearson r(M2, CDR) = {p_corr_m2_cdr:.4f}, Spearman rho(M2, CDR) = {s_corr_m2_cdr:.4f}")
+    print(
+        f"Correlations: Pearson r(M2, CDR) = {p_corr_m2_cdr:.4f}, Spearman rho(M2, CDR) = {s_corr_m2_cdr:.4f}"
+    )
     print("=" * 80)
 
 

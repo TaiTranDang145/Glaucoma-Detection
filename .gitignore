@@ -3,6 +3,15 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local credentials
+.env
+.env.*
+!.env.example
 
 # Distribution / packaging
 .Python

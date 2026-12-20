@@ -10,7 +10,9 @@ def main():
     add_common_arguments(parser)
     parser.add_argument("--target-domain", "--target", dest="target_domain", required=True)
     parser.add_argument(
-        "--source-domains", nargs="+", required=True,
+        "--source-domains",
+        nargs="+",
+        required=True,
         help="Explicit source-domain list, e.g. HYRD PAPILA DRISHTI_GS.",
     )
     args = parser.parse_args()

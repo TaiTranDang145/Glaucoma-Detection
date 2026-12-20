@@ -11,11 +11,16 @@ from PIL import Image
 from prepare_data import BUILD_DIAGNOSTICS, build_manifest
 from prepare_gonet_pilot import grouped_validation_paths
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_FIELDS = (
-    "image_path", "domain", "label", "patient_id", "split_group", "source_label",
-    "sha256", "source_split",
+    "image_path",
+    "domain",
+    "label",
+    "patient_id",
+    "split_group",
+    "source_label",
+    "sha256",
+    "source_split",
 )
 LABEL_RULES = {
     "HYRD": "HYRD/Labels.csv: GON+=1; GON-=0. Local folder name is HYDR.",
@@ -64,7 +69,9 @@ def audit(data_root, manifest_path, report_path, json_path):
     for domain_index, domain in enumerate(domains):
         domain_rows = [row for row in records if row["domain"] == domain]
         validation_paths, details = grouped_validation_paths(
-            domain_rows, 0.10, 42 + domain_index,
+            domain_rows,
+            0.10,
+            42 + domain_index,
         )
         for row in domain_rows:
             row["source_split"] = "val" if row["image_path"] in validation_paths else "train"
@@ -89,14 +96,21 @@ def audit(data_root, manifest_path, report_path, json_path):
         if not isinstance(details, dict) or "missing_labeled_images" not in details:
             continue
         missing = details["missing_labeled_images"]
-        missing_by_domain[domain] = len(missing) if isinstance(missing, (list, tuple)) else int(missing)
+        missing_by_domain[domain] = (
+            len(missing) if isinstance(missing, (list, tuple)) else int(missing)
+        )
     raw_label_details = {
-        domain: details for domain, details in BUILD_DIAGNOSTICS.items()
+        domain: details
+        for domain, details in BUILD_DIAGNOSTICS.items()
         if isinstance(details, dict) and "raw_labels" in details
     }
     refuge2 = BUILD_DIAGNOSTICS.get("REFUGE2", {})
     pilot_audit_path = data_root / "manifests" / "gonet_pilot_audit.json"
-    pilot_audit = json.loads(pilot_audit_path.read_text(encoding="utf-8")) if pilot_audit_path.is_file() else None
+    pilot_audit = (
+        json.loads(pilot_audit_path.read_text(encoding="utf-8"))
+        if pilot_audit_path.is_file()
+        else None
+    )
     patient_metadata = {
         "HYRD": "Available in Labels.csv; 288 patients in local source.",
         "PAPILA": "Available in clinical workbooks; patient-level grouping used.",
@@ -105,7 +119,9 @@ def audit(data_root, manifest_path, report_path, json_path):
         "GAMMA": "Case ID is in the training GT workbook; not independently reconciled to the 276-person table.",
     }
     metadata = {
-        "manifest": str(manifest_path.relative_to(REPO_ROOT)) if manifest_path.is_relative_to(REPO_ROOT) else str(manifest_path),
+        "manifest": str(manifest_path.relative_to(REPO_ROOT))
+        if manifest_path.is_relative_to(REPO_ROOT)
+        else str(manifest_path),
         "records_after_exact_deduplication": len(records),
         "records_before_exact_deduplication": len(records) + len(duplicate_rows),
         "counts": counts,
@@ -137,10 +153,14 @@ def audit(data_root, manifest_path, report_path, json_path):
         for row in records:
             writer.writerow({field: row.get(field, "") for field in MANIFEST_FIELDS})
     json_path.parent.mkdir(parents=True, exist_ok=True)
-    json_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    json_path.write_text(
+        json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
 
-    table = ["| Domain | Images | GON+ | GON- | Patient/case IDs | Exact duplicates removed |",
-             "|---|---:|---:|---:|---:|---:|"]
+    table = [
+        "| Domain | Images | GON+ | GON- | Patient/case IDs | Exact duplicates removed |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
     for domain, row in sorted(counts.items()):
         table.append(
             f"| {domain} | {row['n']} | {row['gon_plus']} | {row['gon_minus']} | "
@@ -190,7 +210,8 @@ def audit(data_root, manifest_path, report_path, json_path):
             f"source train/validation patient leakage = {pilot_audit['split_audit']['source_patient_train_val_leakage_count']}; "
             f"source train/validation split-group leakage = {pilot_audit['split_audit'].get('source_split_group_train_val_leakage_count', 'not audited')}; "
             f"source train/validation hash leakage = {pilot_audit['split_audit']['source_hash_train_val_leakage_count']}."
-            if pilot_audit and "split_audit" in pilot_audit else "- The fixed pilot split audit has not been generated yet."
+            if pilot_audit and "split_audit" in pilot_audit
+            else "- The fixed pilot split audit has not been generated yet."
         ),
         "",
         "## Differences from the paper and limits",

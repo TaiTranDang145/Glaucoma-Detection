@@ -2,11 +2,11 @@
 
 import argparse
 import os
-import re
 from pathlib import Path
 from typing import List, Optional, Union
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -15,7 +15,6 @@ from matplotlib.lines import Line2D
 from omegaconf import OmegaConf
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
-
 
 REPO_ROOT = Path(__file__).absolute().parents[1]
 
@@ -95,9 +94,13 @@ def _resolve_input(root: Path, relative_path, description: str) -> Path:
     try:
         common = os.path.commonpath((str(root), str(candidate)))
     except ValueError as exc:
-        raise ValueError("{} path is outside its configured root: {}".format(description, relative_path)) from exc
+        raise ValueError(
+            "{} path is outside its configured root: {}".format(description, relative_path)
+        ) from exc
     if os.path.normcase(common) != os.path.normcase(str(root)):
-        raise ValueError("{} path is outside its configured root: {}".format(description, relative_path))
+        raise ValueError(
+            "{} path is outside its configured root: {}".format(description, relative_path)
+        )
     if not candidate.is_file():
         raise FileNotFoundError("Missing {}: {}".format(description, relative_path))
     return candidate
@@ -117,7 +120,11 @@ def _finite_value(value) -> Optional[float]:
 
 def _format_value(name: str, value) -> str:
     numeric_value = _finite_value(value)
-    return "{} unavailable".format(name) if numeric_value is None else "{}: {:.3f}".format(name, numeric_value)
+    return (
+        "{} unavailable".format(name)
+        if numeric_value is None
+        else "{}: {:.3f}".format(name, numeric_value)
+    )
 
 
 def _repo_relative(path: Union[str, Path]) -> Path:
@@ -140,10 +147,16 @@ def main(argv: Optional[List[str]] = None) -> None:
     paths = cfg.get("paths", {})
     visualization = cfg.get("visualization", {})
     default_results_root = _repo_relative(paths.get("output_dir", "outputs/disc_baselines"))
-    results_path = _repo_relative(args.results) if args.results else default_results_root / "disc_baselines.csv"
+    results_path = (
+        _repo_relative(args.results)
+        if args.results
+        else default_results_root / "disc_baselines.csv"
+    )
     results_root = _repo_relative(args.results_root) if args.results_root else results_path.parent
     data_root = _repo_relative(args.data_root or paths.get("data_root", "data"))
-    output_dir = _repo_relative(args.output_dir) if args.output_dir else results_root / "visualizations"
+    output_dir = (
+        _repo_relative(args.output_dir) if args.output_dir else results_root / "visualizations"
+    )
     count = args.count if args.count is not None else int(visualization.get("sample_count", 16))
     seed = args.seed if args.seed is not None else int(visualization.get("seed", 42))
     if count < 1:

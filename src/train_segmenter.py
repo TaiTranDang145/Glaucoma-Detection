@@ -7,31 +7,28 @@ Strict protocol:
 - Outputs predicted CDR for all 420 images to data/manifests/papila_predicted_cdr.csv.
 """
 
-import argparse
 import json
-import os
-from pathlib import Path
 import random
 import sys
 import time
+from pathlib import Path
 from typing import Dict, List, Tuple
 
 import albumentations as A
-from albumentations.pytorch import ToTensorV2
 import cv2
 import numpy as np
 import pandas as pd
-from scipy.stats import pearsonr, spearmanr
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
+from albumentations.pytorch import ToTensorV2
+from scipy.stats import pearsonr, spearmanr
 from torch.utils.data import DataLoader, Dataset
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.models.segmenter import MobileNetV3UNet
 
-
 # ── Reproducibility ──────────────────────────────────────────────────────────
+
 
 def seed_everything(seed: int = 42):
     random.seed(seed)
@@ -43,12 +40,13 @@ def seed_everything(seed: int = 42):
 
 
 def seed_worker(worker_id):
-    worker_seed = torch.initial_seed() % (2 ** 32)
+    worker_seed = torch.initial_seed() % (2**32)
     np.random.seed(worker_seed)
     random.seed(worker_seed)
 
 
 # ── Post-processing & Morphometry ───────────────────────────────────────────
+
 
 def keep_largest_component(binary_mask: np.ndarray) -> np.ndarray:
     """Keep only the largest connected component to filter spurious noise using OpenCV."""
@@ -59,7 +57,6 @@ def keep_largest_component(binary_mask: np.ndarray) -> np.ndarray:
     areas = stats[1:, cv2.CC_STAT_AREA]
     largest_label = int(np.argmax(areas)) + 1
     return (labels == largest_label).astype(np.uint8)
-
 
 
 def get_vertical_height(mask: np.ndarray) -> int:
@@ -126,6 +123,7 @@ def compute_icc_2_1(y_true: np.ndarray, y_pred: np.ndarray) -> float:
 
 # ── Loss Functions ──────────────────────────────────────────────────────────
 
+
 class SoftDiceLoss(nn.Module):
     def __init__(self, eps: float = 1e-6):
         super().__init__()
@@ -150,15 +148,22 @@ class CombinedBCEDiceLoss(nn.Module):
 
     def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
         # Separate channels: 0 = OD, 1 = OC
-        loss_od = self.w_bce * self.bce(logits[:, 0:1], targets[:, 0:1]) + self.w_dice * self.dice(logits[:, 0:1], targets[:, 0:1])
-        loss_oc = self.w_bce * self.bce(logits[:, 1:2], targets[:, 1:2]) + self.w_dice * self.dice(logits[:, 1:2], targets[:, 1:2])
+        loss_od = self.w_bce * self.bce(logits[:, 0:1], targets[:, 0:1]) + self.w_dice * self.dice(
+            logits[:, 0:1], targets[:, 0:1]
+        )
+        loss_oc = self.w_bce * self.bce(logits[:, 1:2], targets[:, 1:2]) + self.w_dice * self.dice(
+            logits[:, 1:2], targets[:, 1:2]
+        )
         return loss_od + 1.2 * loss_oc  # Slightly upweight OC because it is smaller
 
 
 # ── Dataset ──────────────────────────────────────────────────────────────────
 
+
 class SegmentationDataset(Dataset):
-    def __init__(self, df: pd.DataFrame, img_dir: Path, mask_dir: Path, transform: A.Compose = None):
+    def __init__(
+        self, df: pd.DataFrame, img_dir: Path, mask_dir: Path, transform: A.Compose = None
+    ):
         self.df = df.reset_index(drop=True)
         self.img_dir = img_dir
         self.mask_dir = mask_dir
@@ -211,22 +216,29 @@ def get_seg_transforms(split: str) -> A.Compose:
     mean = (0.485, 0.456, 0.406)
     std = (0.229, 0.224, 0.225)
     if split == "train":
-        return A.Compose([
-            A.HorizontalFlip(p=0.5),
-            A.VerticalFlip(p=0.5),
-            A.Affine(scale=(0.9, 1.1), rotate=(-15, 15), border_mode=cv2.BORDER_CONSTANT, p=0.5),
-            A.RandomBrightnessContrast(brightness_limit=0.15, contrast_limit=0.15, p=0.4),
-            A.Normalize(mean=mean, std=std),
-            ToTensorV2(),
-        ])
+        return A.Compose(
+            [
+                A.HorizontalFlip(p=0.5),
+                A.VerticalFlip(p=0.5),
+                A.Affine(
+                    scale=(0.9, 1.1), rotate=(-15, 15), border_mode=cv2.BORDER_CONSTANT, p=0.5
+                ),
+                A.RandomBrightnessContrast(brightness_limit=0.15, contrast_limit=0.15, p=0.4),
+                A.Normalize(mean=mean, std=std),
+                ToTensorV2(),
+            ]
+        )
     else:
-        return A.Compose([
-            A.Normalize(mean=mean, std=std),
-            ToTensorV2(),
-        ])
+        return A.Compose(
+            [
+                A.Normalize(mean=mean, std=std),
+                ToTensorV2(),
+            ]
+        )
 
 
 # ── Training & Evaluation Loop ───────────────────────────────────────────────
+
 
 def evaluate_segmenter(
     model: nn.Module,
@@ -260,12 +272,26 @@ def evaluate_segmenter(
                 p_cup = (probs[i, 1] >= 0.5).astype(np.uint8)
 
                 # Ground truth masks
-                gt_d_cons = cv2.imread(str(mask_dir / f"{img_id}_disc_consensus.png"), cv2.IMREAD_GRAYSCALE) >= 128
-                gt_c_cons = cv2.imread(str(mask_dir / f"{img_id}_cup_consensus.png"), cv2.IMREAD_GRAYSCALE) >= 128
-                gt_d_e1 = cv2.imread(str(mask_dir / f"{img_id}_disc_exp1.png"), cv2.IMREAD_GRAYSCALE) > 0
-                gt_c_e1 = cv2.imread(str(mask_dir / f"{img_id}_cup_exp1.png"), cv2.IMREAD_GRAYSCALE) > 0
-                gt_d_e2 = cv2.imread(str(mask_dir / f"{img_id}_disc_exp2.png"), cv2.IMREAD_GRAYSCALE) > 0
-                gt_c_e2 = cv2.imread(str(mask_dir / f"{img_id}_cup_exp2.png"), cv2.IMREAD_GRAYSCALE) > 0
+                gt_d_cons = (
+                    cv2.imread(str(mask_dir / f"{img_id}_disc_consensus.png"), cv2.IMREAD_GRAYSCALE)
+                    >= 128
+                )
+                gt_c_cons = (
+                    cv2.imread(str(mask_dir / f"{img_id}_cup_consensus.png"), cv2.IMREAD_GRAYSCALE)
+                    >= 128
+                )
+                gt_d_e1 = (
+                    cv2.imread(str(mask_dir / f"{img_id}_disc_exp1.png"), cv2.IMREAD_GRAYSCALE) > 0
+                )
+                gt_c_e1 = (
+                    cv2.imread(str(mask_dir / f"{img_id}_cup_exp1.png"), cv2.IMREAD_GRAYSCALE) > 0
+                )
+                gt_d_e2 = (
+                    cv2.imread(str(mask_dir / f"{img_id}_disc_exp2.png"), cv2.IMREAD_GRAYSCALE) > 0
+                )
+                gt_c_e2 = (
+                    cv2.imread(str(mask_dir / f"{img_id}_cup_exp2.png"), cv2.IMREAD_GRAYSCALE) > 0
+                )
 
                 # Compute Dice & IoU
                 d_dice_c = compute_dice(p_disc, gt_d_cons)
@@ -288,18 +314,20 @@ def evaluate_segmenter(
                 pred_cdrs.append(pred_cdr)
                 oracle_cdrs.append(orc_cdr)
 
-                detailed_records.append({
-                    "image_id": img_id,
-                    "patient_id": batch["patient_id"][i],
-                    "eye": batch["eye"][i],
-                    "label": int(batch["label"][i]),
-                    "cdr_oracle": round(orc_cdr, 4),
-                    "cdr_pred": round(pred_cdr, 4),
-                    "disc_height_pred": int(h_disc),
-                    "cup_height_pred": int(h_cup),
-                    "disc_dice_consensus": round(d_dice_c, 4),
-                    "cup_dice_consensus": round(c_dice_c, 4),
-                })
+                detailed_records.append(
+                    {
+                        "image_id": img_id,
+                        "patient_id": batch["patient_id"][i],
+                        "eye": batch["eye"][i],
+                        "label": int(batch["label"][i]),
+                        "cdr_oracle": round(orc_cdr, 4),
+                        "cdr_pred": round(pred_cdr, 4),
+                        "disc_height_pred": int(h_disc),
+                        "cup_height_pred": int(h_cup),
+                        "disc_dice_consensus": round(d_dice_c, 4),
+                        "cup_dice_consensus": round(c_dice_c, 4),
+                    }
+                )
 
     pred_cdrs = np.array(pred_cdrs)
     oracle_cdrs = np.array(oracle_cdrs)
@@ -312,7 +340,9 @@ def evaluate_segmenter(
     metrics = {
         "disc_dice_consensus": round(float(np.mean(disc_dices_cons)), 4),
         "cup_dice_consensus": round(float(np.mean(cup_dices_cons)), 4),
-        "mean_dice_consensus": round(float((np.mean(disc_dices_cons) + np.mean(cup_dices_cons)) / 2.0), 4),
+        "mean_dice_consensus": round(
+            float((np.mean(disc_dices_cons) + np.mean(cup_dices_cons)) / 2.0), 4
+        ),
         "disc_dice_exp1": round(float(np.mean(disc_dices_e1)), 4),
         "cup_dice_exp1": round(float(np.mean(cup_dices_e1)), 4),
         "disc_dice_exp2": round(float(np.mean(disc_dices_e2)), 4),
@@ -331,8 +361,10 @@ def evaluate_segmenter(
 def train_segmenter_pipeline(epochs: int = 50, batch_size: int = 16, lr: float = 1e-3):
     seed_everything(42)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"=== Training MobileNetV3-UNet Segmenter ===")
-    print(f"Compute Device: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'})")
+    print("=== Training MobileNetV3-UNet Segmenter ===")
+    print(
+        f"Compute Device: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'})"
+    )
 
     manifest_p = Path("data/manifests/papila_morphology.csv")
     df = pd.read_csv(manifest_p)
@@ -353,12 +385,26 @@ def train_segmenter_pipeline(epochs: int = 50, batch_size: int = 16, lr: float =
     g.manual_seed(42)
 
     train_loader = DataLoader(
-        train_ds, batch_size=batch_size, shuffle=True,
-        num_workers=4, pin_memory=True, persistent_workers=True,
-        worker_init_fn=seed_worker, generator=g,
+        train_ds,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=4,
+        pin_memory=True,
+        persistent_workers=True,
+        worker_init_fn=seed_worker,
+        generator=g,
     )
-    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=4, pin_memory=True, persistent_workers=True)
-    test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=4, pin_memory=True)
+    val_loader = DataLoader(
+        val_ds,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=4,
+        pin_memory=True,
+        persistent_workers=True,
+    )
+    test_loader = DataLoader(
+        test_ds, batch_size=batch_size, shuffle=False, num_workers=4, pin_memory=True
+    )
 
     model = MobileNetV3UNet(pretrained=True, num_classes=2).to(device)
     loss_fn = CombinedBCEDiceLoss(bce_weight=0.5, dice_weight=0.5)
@@ -401,9 +447,13 @@ def train_segmenter_pipeline(epochs: int = 50, batch_size: int = 16, lr: float =
 
         if epoch % 5 == 0 or epoch == epochs or is_best:
             mark = " [*BEST]" if is_best else ""
-            print(f"Epoch {epoch:02d}/{epochs:02d} | Train Loss: {train_loss:.4f} | Val Mean Dice: {val_score:.4f} (OD: {val_metrics['disc_dice_consensus']:.4f}, OC: {val_metrics['cup_dice_consensus']:.4f}) | Val CDR MAE: {val_metrics['cdr_mae']:.4f}{mark}")
+            print(
+                f"Epoch {epoch:02d}/{epochs:02d} | Train Loss: {train_loss:.4f} | Val Mean Dice: {val_score:.4f} (OD: {val_metrics['disc_dice_consensus']:.4f}, OC: {val_metrics['cup_dice_consensus']:.4f}) | Val CDR MAE: {val_metrics['cdr_mae']:.4f}{mark}"
+            )
 
-    print(f"\nTraining completed in {time.time() - t0:.1f}s. Best Epoch: {best_epoch} with Val Mean Dice: {best_val_score:.4f}")
+    print(
+        f"\nTraining completed in {time.time() - t0:.1f}s. Best Epoch: {best_epoch} with Val Mean Dice: {best_val_score:.4f}"
+    )
 
     # Load best checkpoint
     model.load_state_dict({k: v.to(device) for k, v in best_weights.items()})
@@ -422,10 +472,18 @@ def train_segmenter_pipeline(epochs: int = 50, batch_size: int = 16, lr: float =
     print("\n" + "=" * 80)
     print("FROZEN TEST PARTITION SEGMENTATION & CDR METRICS (64 images, 32 patients)")
     print("=" * 80)
-    print(f"Disc Dice (Consensus): {test_final_metrics['disc_dice_consensus']:.4f} | Cup Dice (Consensus): {test_final_metrics['cup_dice_consensus']:.4f} | Mean Dice: {test_final_metrics['mean_dice_consensus']:.4f}")
-    print(f"Disc Dice (Exp1):      {test_final_metrics['disc_dice_exp1']:.4f} | Cup Dice (Exp1):      {test_final_metrics['cup_dice_exp1']:.4f}")
-    print(f"Disc Dice (Exp2):      {test_final_metrics['disc_dice_exp2']:.4f} | Cup Dice (Exp2):      {test_final_metrics['cup_dice_exp2']:.4f}")
-    print(f"Disc IoU:              {test_final_metrics['disc_iou_consensus']:.4f} | Cup IoU:              {test_final_metrics['cup_iou_consensus']:.4f}")
+    print(
+        f"Disc Dice (Consensus): {test_final_metrics['disc_dice_consensus']:.4f} | Cup Dice (Consensus): {test_final_metrics['cup_dice_consensus']:.4f} | Mean Dice: {test_final_metrics['mean_dice_consensus']:.4f}"
+    )
+    print(
+        f"Disc Dice (Exp1):      {test_final_metrics['disc_dice_exp1']:.4f} | Cup Dice (Exp1):      {test_final_metrics['cup_dice_exp1']:.4f}"
+    )
+    print(
+        f"Disc Dice (Exp2):      {test_final_metrics['disc_dice_exp2']:.4f} | Cup Dice (Exp2):      {test_final_metrics['cup_dice_exp2']:.4f}"
+    )
+    print(
+        f"Disc IoU:              {test_final_metrics['disc_iou_consensus']:.4f} | Cup IoU:              {test_final_metrics['cup_iou_consensus']:.4f}"
+    )
     print("-" * 80)
     print(f"CDR MAE (vs Oracle):   {test_final_metrics['cdr_mae']:.4f}")
     print(f"CDR Pearson r:         {test_final_metrics['cdr_pearson_r']:.4f}")

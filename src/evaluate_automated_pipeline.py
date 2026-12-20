@@ -16,22 +16,20 @@ Strict Protocol:
 """
 
 import json
-import os
-from pathlib import Path
 import random
 import sys
 import time
-from typing import Dict, List, Tuple
+from pathlib import Path
+from typing import Dict, Tuple
 
 import numpy as np
 import pandas as pd
-from scipy.stats import pearsonr, spearmanr
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import brier_score_loss, confusion_matrix, roc_auc_score, roc_curve
-from sklearn.preprocessing import StandardScaler
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import brier_score_loss, confusion_matrix, roc_auc_score, roc_curve
+from sklearn.preprocessing import StandardScaler
 from torch.utils.data import DataLoader, TensorDataset
 from torch.utils.flop_counter import FlopCounterMode
 
@@ -49,7 +47,9 @@ def seed_everything(seed: int = 42):
     torch.backends.cudnn.benchmark = False
 
 
-def compute_bootstrap_cis(df_eval: pd.DataFrame, score_col: str, n_iterations: int = 2000, seed: int = 42):
+def compute_bootstrap_cis(
+    df_eval: pd.DataFrame, score_col: str, n_iterations: int = 2000, seed: int = 42
+):
     np.random.seed(seed)
     n_eyes = len(df_eval)
     eye_aucs = []
@@ -65,7 +65,9 @@ def compute_bootstrap_cis(df_eval: pd.DataFrame, score_col: str, n_iterations: i
     cluster_aucs = []
     for _ in range(n_iterations):
         sampled_patients = np.random.choice(patients, size=n_patients, replace=True)
-        sampled_rows = pd.concat([df_eval[df_eval["patient_id"] == p] for p in sampled_patients], ignore_index=True)
+        sampled_rows = pd.concat(
+            [df_eval[df_eval["patient_id"] == p] for p in sampled_patients], ignore_index=True
+        )
         if len(sampled_rows["label"].unique()) > 1:
             cluster_aucs.append(roc_auc_score(sampled_rows["label"], sampled_rows[score_col]))
     ci_cluster = np.percentile(cluster_aucs, [2.5, 97.5]).round(4).tolist()
@@ -173,7 +175,9 @@ def train_m5a_auto_single_seed(
             v_probs = torch.sigmoid(v_logits).squeeze(1).cpu().numpy()
             v_auc = float(roc_auc_score(y_val.cpu().numpy(), v_probs))
 
-        is_best = (v_auc > best_val_auc) or (np.isclose(v_auc, best_val_auc) and v_loss < best_val_loss)
+        is_best = (v_auc > best_val_auc) or (
+            np.isclose(v_auc, best_val_auc) and v_loss < best_val_loss
+        )
         if is_best:
             best_val_auc = v_auc
             best_val_loss = v_loss
@@ -214,7 +218,9 @@ def train_m5a_auto_single_seed(
     test_preds_df["prediction_binary"] = (test_probs_raw >= optimal_thresh).astype(int)
 
     test_auc = float(roc_auc_score(test_y, test_probs_raw))
-    ci_eye, ci_cluster = compute_bootstrap_cis(test_preds_df, "prob_raw", n_iterations=2000, seed=seed)
+    ci_eye, ci_cluster = compute_bootstrap_cis(
+        test_preds_df, "prob_raw", n_iterations=2000, seed=seed
+    )
     tn, fp, fn, tp = confusion_matrix(test_y, test_preds_df["prediction_binary"]).ravel()
     sens = float(tp / (tp + fn)) if (tp + fn) > 0 else 0.0
     spec = float(tn / (tn + fp)) if (tn + fp) > 0 else 0.0
@@ -239,10 +245,17 @@ def train_m5a_auto_single_seed(
 
 # ── End-to-End Latency & Efficiency Benchmark ───────────────────────────────
 
+
 class EndToEndAutomatedSystem(nn.Module):
     """Full deployed pipeline: Fundus -> Segmenter -> Morphometry -> MobileNetV3 Global + CDR -> Output."""
 
-    def __init__(self, segmenter: MobileNetV3UNet, backbone: MobileNetV3Classifier, scaler_mean: float, scaler_std: float):
+    def __init__(
+        self,
+        segmenter: MobileNetV3UNet,
+        backbone: MobileNetV3Classifier,
+        scaler_mean: float,
+        scaler_std: float,
+    ):
         super().__init__()
         self.segmenter = segmenter
         self.backbone = backbone
@@ -264,6 +277,7 @@ class EndToEndAutomatedSystem(nn.Module):
 
         # Step 2: Extract CDR
         from src.train_segmenter import compute_predicted_cdr
+
         cdr_pred, _, _ = compute_predicted_cdr(p_disc, p_cup)
 
         # Step 3: Standardize CDR
@@ -360,10 +374,13 @@ def benchmark_end_to_end(device: torch.device, scaler_mean: float, scaler_std: f
 
 # ── Main Suite ───────────────────────────────────────────────────────────────
 
+
 def main():
     print("=== Step 6: Automated CDR Pipeline Evaluation (M1-auto & M5a-auto) ===")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Compute Device: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'})")
+    print(
+        f"Compute Device: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'})"
+    )
 
     pred_cdr_p = Path("data/manifests/papila_predicted_cdr.csv")
     df_pred = pd.read_csv(pred_cdr_p)
@@ -374,8 +391,12 @@ def main():
     # ── 1. Evaluate M1-auto (Standalone Predicted CDR) ───────────────────────
     print("\n--- 1. Evaluating M1-auto (Standalone Predicted CDR) ---")
     m1_auto_res = evaluate_m1_auto(df_pred)
-    print(f"M1-auto Test AUC: {m1_auto_res['test_auc']:.4f} (Eye CI: {m1_auto_res['ci_eye']}, Clustered CI: {m1_auto_res['ci_cluster']})")
-    print(f"Sensitivity: {m1_auto_res['sensitivity']:.4f} | Specificity: {m1_auto_res['specificity']:.4f} | Accuracy: {m1_auto_res['accuracy']:.4f} | Calibrated Brier: {m1_auto_res['brier_calibrated']:.4f}")
+    print(
+        f"M1-auto Test AUC: {m1_auto_res['test_auc']:.4f} (Eye CI: {m1_auto_res['ci_eye']}, Clustered CI: {m1_auto_res['ci_cluster']})"
+    )
+    print(
+        f"Sensitivity: {m1_auto_res['sensitivity']:.4f} | Specificity: {m1_auto_res['specificity']:.4f} | Accuracy: {m1_auto_res['accuracy']:.4f} | Calibrated Brier: {m1_auto_res['brier_calibrated']:.4f}"
+    )
 
     # ── 2. Load Global Features & Standardize Predicted CDR ──────────────────
     print("\n--- 2. Loading Global Features & Standardizing Predicted CDR on Train ---")
@@ -414,7 +435,9 @@ def main():
         m5a_auto_runs.append(met)
         seed_preds[s] = df_seed_pred
         df_seed_pred.to_csv(out_dir / f"M5a_auto_seed_{s}_test_predictions.csv", index=False)
-        print(f"  Seed {s} -> Test AUC: {met['test_auc']:.4f} | Sens: {met['sensitivity']:.4f} | Spec: {met['specificity']:.4f} | Brier: {met['brier_calibrated']:.4f}")
+        print(
+            f"  Seed {s} -> Test AUC: {met['test_auc']:.4f} | Sens: {met['sensitivity']:.4f} | Spec: {met['specificity']:.4f} | Brier: {met['brier_calibrated']:.4f}"
+        )
 
     # Aggregate M5a-auto metrics
     aucs = [m["test_auc"] for m in m5a_auto_runs]
@@ -455,7 +478,11 @@ def main():
             "M5a_Oracle_mean_auc": m5a_orc_mean_auc,
             "M5a_Auto_mean_auc": round(mean_auc, 4),
             "delta_auto_vs_m2": round(mean_auc - m2_mean_auc, 4),
-            "retention_of_oracle_gain_pct": round(float((mean_auc - m2_mean_auc) / (m5a_orc_mean_auc - m2_mean_auc) * 100), 2) if (m5a_orc_mean_auc != m2_mean_auc) else 100.0,
+            "retention_of_oracle_gain_pct": round(
+                float((mean_auc - m2_mean_auc) / (m5a_orc_mean_auc - m2_mean_auc) * 100), 2
+            )
+            if (m5a_orc_mean_auc != m2_mean_auc)
+            else 100.0,
         },
         "end_to_end_efficiency": e2e_bench,
     }
@@ -471,17 +498,26 @@ def main():
     print("=" * 80)
     print(f"M2 (Global Alone):            Mean AUC = {m2_mean_auc:.4f}")
     print(f"M5a-Oracle (Global + Expert):  Mean AUC = {m5a_orc_mean_auc:.4f}")
-    print(f"M5a-Auto (Global + Pred CDR):  Mean AUC = {mean_auc:.4f} ± {std_auc:.4f} (range: {np.min(aucs):.4f} - {np.max(aucs):.4f}) | Ensemble AUC: {ens_auc:.4f}")
+    print(
+        f"M5a-Auto (Global + Pred CDR):  Mean AUC = {mean_auc:.4f} ± {std_auc:.4f} (range: {np.min(aucs):.4f} - {np.max(aucs):.4f}) | Ensemble AUC: {ens_auc:.4f}"
+    )
     print(f"Delta Auto vs M2:              {mean_auc - m2_mean_auc:+.4f}")
-    print(f"Retention of Oracle Gain:      {final_summary['comparison_3_levels']['retention_of_oracle_gain_pct']:.1f}%")
+    print(
+        f"Retention of Oracle Gain:      {final_summary['comparison_3_levels']['retention_of_oracle_gain_pct']:.1f}%"
+    )
     print("-" * 80)
     print(f"End-to-End Parameters:         {e2e_bench['total_params_m']}M params")
-    print(f"End-to-End FLOPs:              {e2e_bench['total_gflops']} GFLOPs ({e2e_bench['total_mmacs']} MMACs)")
-    print(f"End-to-End Latency RTX 3050:   {e2e_bench['gpu_latency_ms']} ± {e2e_bench['gpu_std_ms']} ms ({e2e_bench['gpu_fps']} FPS)")
-    print(f"End-to-End Latency CPU:        {e2e_bench['cpu_latency_ms']} ± {e2e_bench['cpu_std_ms']} ms ({e2e_bench['cpu_fps']} FPS)")
+    print(
+        f"End-to-End FLOPs:              {e2e_bench['total_gflops']} GFLOPs ({e2e_bench['total_mmacs']} MMACs)"
+    )
+    print(
+        f"End-to-End Latency RTX 3050:   {e2e_bench['gpu_latency_ms']} ± {e2e_bench['gpu_std_ms']} ms ({e2e_bench['gpu_fps']} FPS)"
+    )
+    print(
+        f"End-to-End Latency CPU:        {e2e_bench['cpu_latency_ms']} ± {e2e_bench['cpu_std_ms']} ms ({e2e_bench['cpu_fps']} FPS)"
+    )
     print("=" * 80)
 
 
 if __name__ == "__main__":
     main()
-

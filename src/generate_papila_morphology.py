@@ -23,6 +23,7 @@ if str(repo_root) not in sys.path:
 
 import cv2
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -30,7 +31,6 @@ import pandas as pd
 from PIL import Image
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
-    accuracy_score,
     brier_score_loss,
     confusion_matrix,
     roc_auc_score,
@@ -118,7 +118,9 @@ def main():
         h_cup2 = get_vertical_height(m_cup2)
 
         if h_disc1 <= 0 or h_cup1 <= 0 or h_disc2 <= 0 or h_cup2 <= 0:
-            qc_errors.append(f"{image_id}: Zero height detected (d1={h_disc1}, c1={h_cup1}, d2={h_disc2}, c2={h_cup2})")
+            qc_errors.append(
+                f"{image_id}: Zero height detected (d1={h_disc1}, c1={h_cup1}, d2={h_disc2}, c2={h_cup2})"
+            )
 
         cdr1 = h_cup1 / h_disc1 if h_disc1 > 0 else float("nan")
         cdr2 = h_cup2 / h_disc2 if h_disc2 > 0 else float("nan")
@@ -168,30 +170,32 @@ def main():
 
         rel_crop_path = crop_file.relative_to(repo_root).as_posix()
 
-        morphology_records.append({
-            "image_id": image_id,
-            "patient_id": patient_id,
-            "split": split,
-            "label": label,
-            "eye": eye,
-            "cdr_exp1": round(cdr1, 4),
-            "cdr_exp2": round(cdr2, 4),
-            "cdr_mean": round(cdr_mean, 4),
-            "cdr_expert_diff": round(cdr_diff, 4),
-            "od_bbox_x1": ux1,
-            "od_bbox_y1": uy1,
-            "od_bbox_x2": ux2,
-            "od_bbox_y2": uy2,
-            "crop_x1": crop_x1,
-            "crop_y1": crop_y1,
-            "crop_x2": crop_x2,
-            "crop_y2": crop_y2,
-            "crop_path": rel_crop_path,
-            "disc_mask_exp1": disc1_file.relative_to(repo_root).as_posix(),
-            "cup_mask_exp1": cup1_file.relative_to(repo_root).as_posix(),
-            "disc_mask_exp2": disc2_file.relative_to(repo_root).as_posix(),
-            "cup_mask_exp2": cup2_file.relative_to(repo_root).as_posix(),
-        })
+        morphology_records.append(
+            {
+                "image_id": image_id,
+                "patient_id": patient_id,
+                "split": split,
+                "label": label,
+                "eye": eye,
+                "cdr_exp1": round(cdr1, 4),
+                "cdr_exp2": round(cdr2, 4),
+                "cdr_mean": round(cdr_mean, 4),
+                "cdr_expert_diff": round(cdr_diff, 4),
+                "od_bbox_x1": ux1,
+                "od_bbox_y1": uy1,
+                "od_bbox_x2": ux2,
+                "od_bbox_y2": uy2,
+                "crop_x1": crop_x1,
+                "crop_y1": crop_y1,
+                "crop_x2": crop_x2,
+                "crop_y2": crop_y2,
+                "crop_path": rel_crop_path,
+                "disc_mask_exp1": disc1_file.relative_to(repo_root).as_posix(),
+                "cup_mask_exp1": cup1_file.relative_to(repo_root).as_posix(),
+                "disc_mask_exp2": disc2_file.relative_to(repo_root).as_posix(),
+                "cup_mask_exp2": cup2_file.relative_to(repo_root).as_posix(),
+            }
+        )
 
     df_morph = pd.DataFrame(morphology_records)
 
@@ -223,11 +227,31 @@ def main():
         split_name = row["split"]
         lbl_str = "GON+" if row["label"] == 1 else "GON-"
 
-        fundus_orig = np.array(Image.open(repo_root / row["crop_path"].replace(f"data/crops/papila/{img_id}.jpg", f"data/PAPILA/PapilaDB-PAPILA-9c67b80983805f0f886b068af800ef2b507e7dc0/FundusImages/{img_id}.jpg")))
-        c_disc1 = np.loadtxt(repo_root / f"data/PAPILA/PapilaDB-PAPILA-9c67b80983805f0f886b068af800ef2b507e7dc0/ExpertsSegmentations/Contours/{img_id}_disc_exp1.txt")
-        c_cup1 = np.loadtxt(repo_root / f"data/PAPILA/PapilaDB-PAPILA-9c67b80983805f0f886b068af800ef2b507e7dc0/ExpertsSegmentations/Contours/{img_id}_cup_exp1.txt")
-        c_disc2 = np.loadtxt(repo_root / f"data/PAPILA/PapilaDB-PAPILA-9c67b80983805f0f886b068af800ef2b507e7dc0/ExpertsSegmentations/Contours/{img_id}_disc_exp2.txt")
-        c_cup2 = np.loadtxt(repo_root / f"data/PAPILA/PapilaDB-PAPILA-9c67b80983805f0f886b068af800ef2b507e7dc0/ExpertsSegmentations/Contours/{img_id}_cup_exp2.txt")
+        fundus_orig = np.array(
+            Image.open(
+                repo_root
+                / row["crop_path"].replace(
+                    f"data/crops/papila/{img_id}.jpg",
+                    f"data/PAPILA/PapilaDB-PAPILA-9c67b80983805f0f886b068af800ef2b507e7dc0/FundusImages/{img_id}.jpg",
+                )
+            )
+        )
+        c_disc1 = np.loadtxt(
+            repo_root
+            / f"data/PAPILA/PapilaDB-PAPILA-9c67b80983805f0f886b068af800ef2b507e7dc0/ExpertsSegmentations/Contours/{img_id}_disc_exp1.txt"
+        )
+        c_cup1 = np.loadtxt(
+            repo_root
+            / f"data/PAPILA/PapilaDB-PAPILA-9c67b80983805f0f886b068af800ef2b507e7dc0/ExpertsSegmentations/Contours/{img_id}_cup_exp1.txt"
+        )
+        c_disc2 = np.loadtxt(
+            repo_root
+            / f"data/PAPILA/PapilaDB-PAPILA-9c67b80983805f0f886b068af800ef2b507e7dc0/ExpertsSegmentations/Contours/{img_id}_disc_exp2.txt"
+        )
+        c_cup2 = np.loadtxt(
+            repo_root
+            / f"data/PAPILA/PapilaDB-PAPILA-9c67b80983805f0f886b068af800ef2b507e7dc0/ExpertsSegmentations/Contours/{img_id}_cup_exp2.txt"
+        )
 
         crop_x1, crop_y1 = row["crop_x1"], row["crop_y1"]
         crop_x2, crop_y2 = row["crop_x2"], row["crop_y2"]
@@ -239,16 +263,31 @@ def main():
         # Panel 1: Full Fundus with Crop Box
         axes[0].imshow(fundus_orig)
         rect_crop = plt.Rectangle(
-            (crop_x1, crop_y1), crop_x2 - crop_x1, crop_y2 - crop_y1,
-            fill=False, edgecolor="red", linewidth=2, label="25% Margin Crop"
+            (crop_x1, crop_y1),
+            crop_x2 - crop_x1,
+            crop_y2 - crop_y1,
+            fill=False,
+            edgecolor="red",
+            linewidth=2,
+            label="25% Margin Crop",
         )
         rect_od = plt.Rectangle(
-            (ux1, uy1), ux2 - ux1, uy2 - uy1,
-            fill=False, edgecolor="yellow", linestyle="--", linewidth=1.5, label="Union OD BBox"
+            (ux1, uy1),
+            ux2 - ux1,
+            uy2 - uy1,
+            fill=False,
+            edgecolor="yellow",
+            linestyle="--",
+            linewidth=1.5,
+            label="Union OD BBox",
         )
         axes[0].add_patch(rect_crop)
         axes[0].add_patch(rect_od)
-        axes[0].set_title(f"{img_id} ({split_name.upper()} | {lbl_str}) - Full Fundus", fontsize=12, fontweight="bold")
+        axes[0].set_title(
+            f"{img_id} ({split_name.upper()} | {lbl_str}) - Full Fundus",
+            fontsize=12,
+            fontweight="bold",
+        )
         axes[0].legend(loc="upper right", fontsize=9)
         axes[0].axis("off")
 
@@ -257,16 +296,44 @@ def main():
         axes[1].imshow(crop_region)
 
         # Shift contour coordinates relative to crop
-        axes[1].plot(c_disc1[:, 0] - crop_x1, c_disc1[:, 1] - crop_y1, color="lime", linewidth=2, label="Exp1 Disc")
-        axes[1].plot(c_cup1[:, 0] - crop_x1, c_cup1[:, 1] - crop_y1, color="cyan", linewidth=2, label="Exp1 Cup")
-        axes[1].plot(c_disc2[:, 0] - crop_x1, c_disc2[:, 1] - crop_y1, color="gold", linestyle="--", linewidth=2, label="Exp2 Disc")
-        axes[1].plot(c_cup2[:, 0] - crop_x1, c_cup2[:, 1] - crop_y1, color="magenta", linestyle="--", linewidth=2, label="Exp2 Cup")
+        axes[1].plot(
+            c_disc1[:, 0] - crop_x1,
+            c_disc1[:, 1] - crop_y1,
+            color="lime",
+            linewidth=2,
+            label="Exp1 Disc",
+        )
+        axes[1].plot(
+            c_cup1[:, 0] - crop_x1,
+            c_cup1[:, 1] - crop_y1,
+            color="cyan",
+            linewidth=2,
+            label="Exp1 Cup",
+        )
+        axes[1].plot(
+            c_disc2[:, 0] - crop_x1,
+            c_disc2[:, 1] - crop_y1,
+            color="gold",
+            linestyle="--",
+            linewidth=2,
+            label="Exp2 Disc",
+        )
+        axes[1].plot(
+            c_cup2[:, 0] - crop_x1,
+            c_cup2[:, 1] - crop_y1,
+            color="magenta",
+            linestyle="--",
+            linewidth=2,
+            label="Exp2 Cup",
+        )
 
         title_detail = (
             f"CDR1: {row['cdr_exp1']:.3f} | CDR2: {row['cdr_exp2']:.3f} | "
             f"Mean: {row['cdr_mean']:.3f} (Diff: {row['cdr_expert_diff']:.3f})"
         )
-        axes[1].set_title(f"Optic Disc Crop (25% margin)\n{title_detail}", fontsize=11, fontweight="bold")
+        axes[1].set_title(
+            f"Optic Disc Crop (25% margin)\n{title_detail}", fontsize=11, fontweight="bold"
+        )
         axes[1].legend(loc="upper right", fontsize=8)
         axes[1].axis("off")
 
@@ -300,7 +367,9 @@ def main():
     test_scores = test_df["cdr_mean"].to_numpy(dtype=float)
 
     test_auc = float(roc_auc_score(test_labels, test_scores))
-    ci_low, ci_high = bootstrap_auc_ci(test_labels, test_scores, repetitions=1000, fraction=0.95, seed=42)
+    ci_low, ci_high = bootstrap_auc_ci(
+        test_labels, test_scores, repetitions=1000, fraction=0.95, seed=42
+    )
 
     test_preds_binary = (test_scores >= selected_threshold).astype(int)
     tn, fp, fn, tp = confusion_matrix(test_labels, test_preds_binary).ravel()
@@ -316,8 +385,14 @@ def main():
     test_df["threshold_applied"] = round(selected_threshold, 4)
 
     test_pred_cols = [
-        "image_id", "patient_id", "split", "label", "cdr_mean",
-        "predicted_probability", "prediction_binary", "threshold_applied"
+        "image_id",
+        "patient_id",
+        "split",
+        "label",
+        "cdr_mean",
+        "predicted_probability",
+        "prediction_binary",
+        "threshold_applied",
     ]
     test_pred_path = results_dir / "M1_cdr_test_predictions.csv"
     test_df[test_pred_cols].to_csv(test_pred_path, index=False)
@@ -347,9 +422,7 @@ def main():
             "accuracy": round(test_acc, 4),
             "brier_score_calibrated": round(brier_calibrated, 4),
             "brier_score_raw": round(brier_raw, 4),
-            "confusion_matrix": {
-                "tp": int(tp), "fp": int(fp), "tn": int(tn), "fn": int(fn)
-            },
+            "confusion_matrix": {"tp": int(tp), "fp": int(fp), "tn": int(tn), "fn": int(fn)},
         },
         "inter_expert_agreement": {
             "mean_cdr_exp1": round(float(df_morph["cdr_exp1"].mean()), 4),
@@ -376,7 +449,7 @@ def main():
 - **Crops Generated:** 420 square high-resolution optic-disc crops (with 25% margin around the union OD bounding box) saved under `data/crops/papila/`.
 - **Feature Table:** `papila_morphology.csv` (and `data/manifests/papila_morphology.csv`).
 - **M1 Clean CDR Test ROC-AUC:** **{test_auc:.4f}** (95% CI: **{ci_low:.4f} – {ci_high:.4f}**).
-- **Threshold Selected on Validation (Youden's J):** **{selected_threshold:.4f}** $\\to$ Test Sensitivity: **{test_sens:.4f}** ({tp}/{tp+fn}), Test Specificity: **{test_spec:.4f}** ({tn}/{tn+fp}).
+- **Threshold Selected on Validation (Youden's J):** **{selected_threshold:.4f}** $\\to$ Test Sensitivity: **{test_sens:.4f}** ({tp}/{tp + fn}), Test Specificity: **{test_spec:.4f}** ({tn}/{tn + fp}).
 - **Calibration (Brier Score):** **{brier_calibrated:.4f}** (calibrated via univariate Logistic Regression on Train).
 
 ---
@@ -385,17 +458,17 @@ def main():
 
 | Metric | Expert 1 | Expert 2 | Consensus ($CDR_{{\\text{{mean}}}}$) |
 |---|---:|---:|---:|
-| **Minimum CDR** | {df_morph['cdr_exp1'].min():.4f} | {df_morph['cdr_exp2'].min():.4f} | **{df_morph['cdr_mean'].min():.4f}** |
-| **Maximum CDR** | {df_morph['cdr_exp1'].max():.4f} | {df_morph['cdr_exp2'].max():.4f} | **{df_morph['cdr_mean'].max():.4f}** |
-| **Mean CDR $\\pm$ Std** | {df_morph['cdr_exp1'].mean():.4f} $\\pm$ {df_morph['cdr_exp1'].std():.4f} | {df_morph['cdr_exp2'].mean():.4f} $\\pm$ {df_morph['cdr_exp2'].std():.4f} | **{df_morph['cdr_mean'].mean():.4f} $\\pm$ {df_morph['cdr_mean'].std():.4f}** |
+| **Minimum CDR** | {df_morph["cdr_exp1"].min():.4f} | {df_morph["cdr_exp2"].min():.4f} | **{df_morph["cdr_mean"].min():.4f}** |
+| **Maximum CDR** | {df_morph["cdr_exp1"].max():.4f} | {df_morph["cdr_exp2"].max():.4f} | **{df_morph["cdr_mean"].max():.4f}** |
+| **Mean CDR $\\pm$ Std** | {df_morph["cdr_exp1"].mean():.4f} $\\pm$ {df_morph["cdr_exp1"].std():.4f} | {df_morph["cdr_exp2"].mean():.4f} $\\pm$ {df_morph["cdr_exp2"].std():.4f} | **{df_morph["cdr_mean"].mean():.4f} $\\pm$ {df_morph["cdr_mean"].std():.4f}** |
 | **Cases with $0 < CDR < 1$** | 420 / 420 (100%) | 420 / 420 (100%) | **420 / 420 (100%)** |
 | **Zero/Empty Masks** | 0 | 0 | **0** |
 
 ### Inter-Expert Agreement Analysis
-- **Mean Absolute Difference ($|CDR_1 - CDR_2|$):** **{metrics_summary['inter_expert_agreement']['mean_absolute_difference']:.4f}**
-- **Maximum Disagreement:** **{metrics_summary['inter_expert_agreement']['max_absolute_difference']:.4f}**
-- **Pearson Correlation ($r$):** **{metrics_summary['inter_expert_agreement']['correlation_pearson']:.4f}**
-The correlation of **{metrics_summary['inter_expert_agreement']['correlation_pearson']:.4f}** indicates exceptionally high diagnostic agreement between the two ophthalmologists.
+- **Mean Absolute Difference ($|CDR_1 - CDR_2|$):** **{metrics_summary["inter_expert_agreement"]["mean_absolute_difference"]:.4f}**
+- **Maximum Disagreement:** **{metrics_summary["inter_expert_agreement"]["max_absolute_difference"]:.4f}**
+- **Pearson Correlation ($r$):** **{metrics_summary["inter_expert_agreement"]["correlation_pearson"]:.4f}**
+The correlation of **{metrics_summary["inter_expert_agreement"]["correlation_pearson"]:.4f}** indicates exceptionally high diagnostic agreement between the two ophthalmologists.
 
 ---
 
@@ -427,9 +500,9 @@ Risk Score:                  CDR_mean = (CDR_exp1 + CDR_exp2) / 2
 Decision Threshold:          {selected_threshold:.4f} (selected on Validation)
 Test ROC-AUC:                {test_auc:.4f}
 Bootstrap 95% CI:            [{ci_low:.4f}, {ci_high:.4f}]
-Test Sensitivity:            {test_sens:.4f} ({tp}/{tp+fn})
-Test Specificity:            {test_spec:.4f} ({tn}/{tn+fp})
-Test Accuracy:               {test_acc:.4f} ({tp+tn}/{len(test_df)})
+Test Sensitivity:            {test_sens:.4f} ({tp}/{tp + fn})
+Test Specificity:            {test_spec:.4f} ({tn}/{tn + fp})
+Test Accuracy:               {test_acc:.4f} ({tp + tn}/{len(test_df)})
 Test Brier Score:            {brier_calibrated:.4f} (Calibrated) / {brier_raw:.4f} (Raw)
 
 Confusion Matrix:

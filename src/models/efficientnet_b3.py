@@ -1,12 +1,14 @@
 """EfficientNet-B3 classifier retained for the original HYDR experiment."""
 
+import timm
 import torch
 import torch.nn as nn
-import timm
 
 
 class GlaucomaClassifier(nn.Module):
-    def __init__(self, model_name="efficientnet_b3", pretrained=True, dropout_rate=0.3, num_classes=1):
+    def __init__(
+        self, model_name="efficientnet_b3", pretrained=True, dropout_rate=0.3, num_classes=1
+    ):
         super().__init__()
         self.backbone = timm.create_model(
             model_name, pretrained=pretrained, num_classes=0, global_pool="avg"
@@ -34,5 +36,7 @@ class GlaucomaClassifier(nn.Module):
     def count_parameters(self):
         return {
             "total": sum(parameter.numel() for parameter in self.parameters()),
-            "trainable": sum(parameter.numel() for parameter in self.parameters() if parameter.requires_grad),
+            "trainable": sum(
+                parameter.numel() for parameter in self.parameters() if parameter.requires_grad
+            ),
         }

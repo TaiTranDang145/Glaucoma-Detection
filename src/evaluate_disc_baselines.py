@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -15,7 +16,6 @@ from PIL.PngImagePlugin import PngInfo
 from sklearn.metrics import roc_auc_score, roc_curve
 
 from src.metrics.auc import bootstrap_auc_ci
-
 
 REPO_ROOT = Path(__file__).absolute().parents[1]
 AUC_COLUMNS = ["model", "domain", "auc", "n", "auc_ci_low", "auc_ci_high"]
@@ -68,8 +68,13 @@ def build_auc_table(
             probability_rows["_label"].notna() & np.isfinite(probability_rows["_score"])
         ]
         _append_model_results(
-            "GONet/DINOv2", probability_rows, bootstrap_repetitions,
-            bootstrap_fraction, seed, rows, roc_data,
+            "GONet/DINOv2",
+            probability_rows,
+            bootstrap_repetitions,
+            bootstrap_fraction,
+            seed,
+            rows,
+            roc_data,
         )
 
     return pd.DataFrame(rows, columns=AUC_COLUMNS), roc_data
@@ -99,14 +104,16 @@ def _append_model_results(
             fraction=fraction,
             seed=seed,
         )
-        rows.append({
-            "model": model,
-            "domain": domain,
-            "auc": auc,
-            "n": int(len(domain_data)),
-            "auc_ci_low": ci_low,
-            "auc_ci_high": ci_high,
-        })
+        rows.append(
+            {
+                "model": model,
+                "domain": domain,
+                "auc": auc,
+                "n": int(len(domain_data)),
+                "auc_ci_low": ci_low,
+                "auc_ci_high": ci_high,
+            }
+        )
         roc_data[(model, domain)] = (fpr, tpr)
 
 
@@ -144,7 +151,11 @@ def save_evaluation_outputs(
             fpr, tpr = roc_data[(row["model"], domain)]
             axis.plot(fpr, tpr, label="{} (AUC={:.3f})".format(row["model"], row["auc"]))
         axis.plot([0, 1], [0, 1], linestyle="--", color="gray", linewidth=1)
-        axis.set(xlabel="False positive rate", ylabel="True positive rate", title="ROC — {}".format(domain))
+        axis.set(
+            xlabel="False positive rate",
+            ylabel="True positive rate",
+            title="ROC — {}".format(domain),
+        )
         axis.legend(loc="lower right")
         axis.grid(alpha=0.2)
         filename = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(domain)).strip(" .") or "domain"
@@ -175,7 +186,9 @@ def main(argv: Optional[List[str]] = None) -> None:
     paths = cfg.get("paths", {})
     evaluation = cfg.get("evaluation", {})
     default_output = _repo_relative(paths.get("output_dir", "outputs/disc_baselines"))
-    results_path = _repo_relative(args.results) if args.results else default_output / "disc_baselines.csv"
+    results_path = (
+        _repo_relative(args.results) if args.results else default_output / "disc_baselines.csv"
+    )
     output_dir = _repo_relative(args.output_dir) if args.output_dir else default_output
     probability_value = args.probabilities or evaluation.get("gonet_predictions")
     predictions = pd.read_csv(_repo_relative(probability_value)) if probability_value else None

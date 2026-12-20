@@ -13,12 +13,9 @@ Protocol:
 import argparse
 import hashlib
 import json
-import os
 import random
-from collections import Counter
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 from PIL import Image
 
@@ -164,20 +161,22 @@ def prepare_papila_dataset(
             rel_repo_path = image_abs.relative_to(repo_root).as_posix()
             rel_data_path = image_abs.relative_to(data_root).as_posix()
 
-            records.append({
-                "image_id": image_id,
-                "patient_id": patient_str,
-                "path": rel_repo_path,
-                "label": int(diag),
-                "split": split,
-                "eye": eye,
-                "image_path": rel_data_path,
-                "disc_exp1": disc_exp1.relative_to(repo_root).as_posix(),
-                "cup_exp1": cup_exp1.relative_to(repo_root).as_posix(),
-                "disc_exp2": disc_exp2.relative_to(repo_root).as_posix(),
-                "cup_exp2": cup_exp2.relative_to(repo_root).as_posix(),
-                "sha256": file_hash,
-            })
+            records.append(
+                {
+                    "image_id": image_id,
+                    "patient_id": patient_str,
+                    "path": rel_repo_path,
+                    "label": int(diag),
+                    "split": split,
+                    "eye": eye,
+                    "image_path": rel_data_path,
+                    "disc_exp1": disc_exp1.relative_to(repo_root).as_posix(),
+                    "cup_exp1": cup_exp1.relative_to(repo_root).as_posix(),
+                    "disc_exp2": disc_exp2.relative_to(repo_root).as_posix(),
+                    "cup_exp2": cup_exp2.relative_to(repo_root).as_posix(),
+                    "sha256": file_hash,
+                }
+            )
 
     df_manifest = pd.DataFrame(records)
 
@@ -228,7 +227,9 @@ def prepare_papila_dataset(
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-root", default="data", help="Root folder containing dataset subdirectories.")
+    parser.add_argument(
+        "--data-root", default="data", help="Root folder containing dataset subdirectories."
+    )
     parser.add_argument(
         "--output-manifest",
         default="data/manifests/papila_manifest.csv",
@@ -266,12 +267,18 @@ def main():
     print("=" * 50)
     print(f"Total non-suspect patients: {audit_info['usable_patients']}")
     print(f"Total images in manifest:   {audit_info['usable_images']}")
-    print(f"Train : {audit_info['split_patient_counts']['train']} patients, {audit_info['split_image_counts']['train']} images "
-          f"({audit_info['split_label_counts']['train']['gon_plus']} GON+, {audit_info['split_label_counts']['train']['gon_minus']} GON- | {audit_info['split_label_counts']['train']['gon_plus_ratio']*100:.2f}%)")
-    print(f"Val   : {audit_info['split_patient_counts']['val']} patients, {audit_info['split_image_counts']['val']} images "
-          f"({audit_info['split_label_counts']['val']['gon_plus']} GON+, {audit_info['split_label_counts']['val']['gon_minus']} GON- | {audit_info['split_label_counts']['val']['gon_plus_ratio']*100:.2f}%)")
-    print(f"Test  : {audit_info['split_patient_counts']['test']} patients, {audit_info['split_image_counts']['test']} images "
-          f"({audit_info['split_label_counts']['test']['gon_plus']} GON+, {audit_info['split_label_counts']['test']['gon_minus']} GON- | {audit_info['split_label_counts']['test']['gon_plus_ratio']*100:.2f}%)")
+    print(
+        f"Train : {audit_info['split_patient_counts']['train']} patients, {audit_info['split_image_counts']['train']} images "
+        f"({audit_info['split_label_counts']['train']['gon_plus']} GON+, {audit_info['split_label_counts']['train']['gon_minus']} GON- | {audit_info['split_label_counts']['train']['gon_plus_ratio'] * 100:.2f}%)"
+    )
+    print(
+        f"Val   : {audit_info['split_patient_counts']['val']} patients, {audit_info['split_image_counts']['val']} images "
+        f"({audit_info['split_label_counts']['val']['gon_plus']} GON+, {audit_info['split_label_counts']['val']['gon_minus']} GON- | {audit_info['split_label_counts']['val']['gon_plus_ratio'] * 100:.2f}%)"
+    )
+    print(
+        f"Test  : {audit_info['split_patient_counts']['test']} patients, {audit_info['split_image_counts']['test']} images "
+        f"({audit_info['split_label_counts']['test']['gon_plus']} GON+, {audit_info['split_label_counts']['test']['gon_minus']} GON- | {audit_info['split_label_counts']['test']['gon_plus_ratio'] * 100:.2f}%)"
+    )
     print(f"Patient Leakage (Train/Val/Test): {sum(audit_info['patient_overlap_check'].values())}")
     print("=" * 50 + "\n")
 

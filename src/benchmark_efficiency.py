@@ -65,7 +65,9 @@ def measure_flops_params(model: nn.Module, dummy_inputs: tuple) -> dict:
     }
 
 
-def measure_latency_gpu(model: nn.Module, dummy_inputs: tuple, warmup: int = 50, runs: int = 200) -> dict:
+def measure_latency_gpu(
+    model: nn.Module, dummy_inputs: tuple, warmup: int = 50, runs: int = 200
+) -> dict:
     """Measures GPU latency with CUDA events."""
     if not torch.cuda.is_available():
         return {"error": "CUDA not available"}
@@ -110,7 +112,9 @@ def measure_latency_gpu(model: nn.Module, dummy_inputs: tuple, warmup: int = 50,
     }
 
 
-def measure_latency_cpu(model: nn.Module, dummy_inputs: tuple, warmup: int = 20, runs: int = 50) -> dict:
+def measure_latency_cpu(
+    model: nn.Module, dummy_inputs: tuple, warmup: int = 20, runs: int = 50
+) -> dict:
     """Measures CPU latency with perf_counter."""
     device = torch.device("cpu")
     model = model.to(device)
@@ -201,6 +205,7 @@ def main():
     # 3. Standard ResNet-50 (Reference)
     print("\n--- 3. Evaluating Standard ResNet-50 (Reference Baseline) ---")
     import torchvision.models as models
+
     resnet50 = models.resnet50()
     resnet50.fc = nn.Linear(resnet50.fc.in_features, 1)
     flops_rn50 = measure_flops_params(resnet50, (dummy_img,))
@@ -223,6 +228,7 @@ def main():
     # 4. MobileNetV3-Large (Reference)
     print("\n--- 4. Evaluating MobileNetV3-Large (Reference) ---")
     import timm
+
     mnv3_large = timm.create_model("mobilenetv3_large_100", num_classes=1)
     flops_large = measure_flops_params(mnv3_large, (dummy_img,))
     lat_gpu_large = measure_latency_gpu(mnv3_large, (dummy_img,))
@@ -244,13 +250,17 @@ def main():
 
     # Print Markdown Table
     print("\n### Computational Efficiency Comparison Table")
-    print("| Model Architecture | Params (M) | Size (MB) | MFLOPs | MMACs | GPU Latency (ms) | GPU FPS | CPU Latency (ms) | CPU FPS |")
+    print(
+        "| Model Architecture | Params (M) | Size (MB) | MFLOPs | MMACs | GPU Latency (ms) | GPU FPS | CPU Latency (ms) | CPU FPS |"
+    )
     print("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
     for name, m in results.items():
         p = m["params"]
         gpu = m["latency_gpu_rtx3050"]
         cpu = m["latency_cpu"]
-        print(f"| **{name}** | {p['params_m']}M | {m['checkpoint_size_mb']} MB | {p['mflops']} | {p['mmacs']} | {gpu['mean_ms']} ± {gpu['std_ms']} | {gpu['fps']} | {cpu['mean_ms']} ± {cpu['std_ms']} | {cpu['fps']} |")
+        print(
+            f"| **{name}** | {p['params_m']}M | {m['checkpoint_size_mb']} MB | {p['mflops']} | {p['mmacs']} | {gpu['mean_ms']} ± {gpu['std_ms']} | {gpu['fps']} | {cpu['mean_ms']} ± {cpu['std_ms']} | {cpu['fps']} |"
+        )
 
 
 if __name__ == "__main__":

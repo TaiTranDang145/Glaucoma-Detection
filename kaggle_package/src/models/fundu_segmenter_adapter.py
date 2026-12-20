@@ -11,7 +11,6 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
-
 IMAGE_SIZE = 256
 IMAGE_MEAN = np.array((0.485, 0.456, 0.406), dtype=np.float32)
 IMAGE_STD = np.array((0.229, 0.224, 0.225), dtype=np.float32)
@@ -92,7 +91,9 @@ def make_segmenter(checkpoint: str, device: str) -> FunduSegmenterAdapter:
     try:
         FunduSegmenter = importlib.import_module("model.fundusegmenter").FunduSegmenter
         VisionTransformer = importlib.import_module("model.modules.vit").VisionTransformer
-        SegmenterDecoder = importlib.import_module("model.modules.segmenter_decoder").SegmenterDecoder
+        SegmenterDecoder = importlib.import_module(
+            "model.modules.segmenter_decoder"
+        ).SegmenterDecoder
         adapters = importlib.import_module("model.modules.adapters")
     except (ImportError, AttributeError) as exc:
         raise ImportError(
@@ -144,11 +145,15 @@ def make_segmenter(checkpoint: str, device: str) -> FunduSegmenterAdapter:
     except TypeError:  # compatibility with PyTorch versions predating weights_only
         checkpoint_state = torch.load(checkpoint_path, map_location="cpu")
     if not isinstance(checkpoint_state, dict) or "model" not in checkpoint_state:
-        raise ValueError("Expected the official FunduSegmenter checkpoint with a 'model' state dict.")
+        raise ValueError(
+            "Expected the official FunduSegmenter checkpoint with a 'model' state dict."
+        )
     model.load_state_dict(checkpoint_state["model"], strict=True)
 
     if str(device).startswith("cuda") and not torch.cuda.is_available():
-        raise RuntimeError("CUDA was requested for FunduSegmenter, but no CUDA device is available.")
+        raise RuntimeError(
+            "CUDA was requested for FunduSegmenter, but no CUDA device is available."
+        )
     return FunduSegmenterAdapter(model, device=device)
 
 

@@ -20,25 +20,24 @@ Usage:
 """
 
 import argparse
-import numpy as np
-import cv2
-import matplotlib.pyplot as plt
-import matplotlib.gridspec as gridspec
 from pathlib import Path
 from typing import Optional
 
+import cv2
+import matplotlib.pyplot as plt
+import numpy as np
 import torch
 import torch.nn.functional as F
-from PIL import Image
 from omegaconf import OmegaConf
+from PIL import Image
 
+from dataset import get_transforms
 from models import build_model
 from models.efficientnet_b3 import GlaucomaClassifier
-from utils import set_seed, load_checkpoint
-from dataset import get_transforms, LABEL_MAP
-
+from utils import load_checkpoint, set_seed
 
 # ── Grad-CAM implementation ───────────────────────────────────────────────────
+
 
 class GradCAM:
     """
@@ -52,7 +51,7 @@ class GradCAM:
     """
 
     def __init__(self, model: GlaucomaClassifier, target_layer: Optional[str] = None):
-        self.model  = model
+        self.model = model
         self.model.eval()
 
         self._features = None
@@ -86,13 +85,13 @@ class GradCAM:
         """
         self.model.zero_grad()
 
-        logit = self.model(image_tensor)          # (1, 1)
+        logit = self.model(image_tensor)  # (1, 1)
         score = logit[0, 0]
         score.backward()
 
         # Global average pooling of gradients → channel weights
-        weights = self._gradients.mean(dim=(2, 3), keepdim=True)   # (1, C, 1, 1)
-        cam = (weights * self._features).sum(dim=1).squeeze(0)      # (H', W')
+        weights = self._gradients.mean(dim=(2, 3), keepdim=True)  # (1, C, 1, 1)
+        cam = (weights * self._features).sum(dim=1).squeeze(0)  # (H', W')
         cam = F.relu(cam)
 
         # Normalize to [0, 1]
@@ -108,6 +107,7 @@ class GradCAM:
 
 
 # ── Overlay heatmap on image ──────────────────────────────────────────────────
+
 
 def overlay_heatmap(
     original_img: np.ndarray,
@@ -129,15 +129,14 @@ def overlay_heatmap(
     """
     h, w = original_img.shape[:2]
     heatmap_resized = cv2.resize(heatmap, (w, h))
-    heatmap_color   = cv2.applyColorMap(
-        np.uint8(255 * heatmap_resized), colormap
-    )
+    heatmap_color = cv2.applyColorMap(np.uint8(255 * heatmap_resized), colormap)
     heatmap_color = cv2.cvtColor(heatmap_color, cv2.COLOR_BGR2RGB)
     overlaid = np.uint8(alpha * heatmap_color + (1 - alpha) * original_img)
     return overlaid
 
 
 # ── Single image visualization ────────────────────────────────────────────────
+
 
 def visualize_single(
     model: GlaucomaClassifier,
@@ -150,8 +149,8 @@ def visualize_single(
     """Runs Grad-CAM on one image and shows/saves the result."""
     # Load and preprocess
     img_rgb = np.array(Image.open(image_path).convert("RGB"))
-    tf      = get_transforms("test", image_size)
-    tensor  = tf(image=img_rgb)["image"].unsqueeze(0).to(device)
+    tf = get_transforms("test", image_size)
+    tensor = tf(image=img_rgb)["image"].unsqueeze(0).to(device)
 
     # Grad-CAM
     gradcam = GradCAM(model)
@@ -165,9 +164,12 @@ def visualize_single(
 
     # Plot
     fig, axes = plt.subplots(1, 3, figsize=(14, 5))
-    axes[0].imshow(img_rgb);        axes[0].set_title("Original Image",  fontsize=13)
-    axes[1].imshow(heatmap, cmap="jet"); axes[1].set_title("Grad-CAM Heatmap", fontsize=13)
-    axes[2].imshow(overlay);        axes[2].set_title("Overlay",         fontsize=13)
+    axes[0].imshow(img_rgb)
+    axes[0].set_title("Original Image", fontsize=13)
+    axes[1].imshow(heatmap, cmap="jet")
+    axes[1].set_title("Grad-CAM Heatmap", fontsize=13)
+    axes[2].imshow(overlay)
+    axes[2].set_title("Overlay", fontsize=13)
 
     for ax in axes:
         ax.axis("off")
@@ -189,20 +191,20 @@ def visualize_single(
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Grad-CAM Visualization")
-    parser.add_argument("--checkpoint",  type=str, required=True)
-    parser.add_argument("--config",      type=str, required=True)
-    parser.add_argument("--image_path",  type=str, default=None)
-    parser.add_argument("--batch",       type=int, default=None,
-                        help="Visualize N random test images")
-    parser.add_argument("--save_dir",    type=str, default="outputs/figures/gradcam")
+    parser.add_argument("--checkpoint", type=str, required=True)
+    parser.add_argument("--config", type=str, required=True)
+    parser.add_argument("--image_path", type=str, default=None)
+    parser.add_argument("--batch", type=int, default=None, help="Visualize N random test images")
+    parser.add_argument("--save_dir", type=str, default="outputs/figures/gradcam")
     return parser.parse_args()
 
 
 def main():
-    args   = parse_args()
-    cfg    = OmegaConf.load(args.config)
+    args = parse_args()
+    cfg = OmegaConf.load(args.config)
     if not str(cfg.model.architecture).casefold().startswith("efficientnet_b3"):
         raise SystemExit("Grad-CAM is currently implemented for EfficientNet-B3 only.")
     device = torch.device(cfg.experiment.device if torch.cuda.is_available() else "cpu")
@@ -227,7 +229,8 @@ def main():
         )
 
     elif args.batch:
-        import pandas as pd, random
+        import pandas as pd
+
         df = pd.read_csv(cfg.paths.labels_csv)
         df = df[df["Quality Score"] >= cfg.dataset.min_quality_score]
         samples = df.sample(min(args.batch, len(df)), random_state=42)

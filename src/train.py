@@ -16,32 +16,37 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
-from torch.utils.tensorboard import SummaryWriter
 from omegaconf import OmegaConf
+from torch.utils.tensorboard import SummaryWriter
 from tqdm import tqdm
 
 from dataset import build_dataloaders
-from models import build_model
 from losses import build_criterion
+from models import build_model
 from utils import (
-    set_seed, get_logger, compute_metrics,
-    log_metrics, save_checkpoint, EarlyStopping,
+    EarlyStopping,
+    compute_metrics,
+    get_logger,
+    log_metrics,
+    save_checkpoint,
+    set_seed,
 )
-
 
 # ── Argument parser ───────────────────────────────────────────────────────────
 
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train Glaucoma Classifier")
-    parser.add_argument("--config",     type=str, required=True,  help="Path to YAML config")
-    parser.add_argument("--epochs",     type=int, default=None,   help="Override epochs")
-    parser.add_argument("--batch_size", type=int, default=None,   help="Override batch size")
-    parser.add_argument("--lr",         type=float, default=None, help="Override learning rate")
-    parser.add_argument("--resume",     type=str, default=None,   help="Resume from checkpoint path")
+    parser.add_argument("--config", type=str, required=True, help="Path to YAML config")
+    parser.add_argument("--epochs", type=int, default=None, help="Override epochs")
+    parser.add_argument("--batch_size", type=int, default=None, help="Override batch size")
+    parser.add_argument("--lr", type=float, default=None, help="Override learning rate")
+    parser.add_argument("--resume", type=str, default=None, help="Resume from checkpoint path")
     return parser.parse_args()
 
 
 # ── Training loop ─────────────────────────────────────────────────────────────
+
 
 def train_one_epoch(
     model: nn.Module,
@@ -63,8 +68,8 @@ def train_one_epoch(
         labels = labels.to(device, non_blocking=True).float()
 
         optimizer.zero_grad()
-        logits = model(images).squeeze(1)   # (B,)
-        loss   = criterion(logits, labels)
+        logits = model(images).squeeze(1)  # (B,)
+        loss = criterion(logits, labels)
         loss.backward()
         nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
         optimizer.step()
@@ -76,7 +81,7 @@ def train_one_epoch(
         pbar.set_postfix(loss=f"{loss.item():.4f}")
 
     avg_loss = total_loss / len(loader)
-    metrics  = compute_metrics(np.array(all_labels), np.array(all_probs))
+    metrics = compute_metrics(np.array(all_labels), np.array(all_probs))
     metrics["loss"] = round(avg_loss, 4)
     log_metrics(metrics, "train", epoch, logger)
     return metrics
@@ -97,12 +102,14 @@ def evaluate(
 
     all_labels, all_probs, total_loss = [], [], 0.0
 
-    for images, labels, _ in tqdm(loader, desc=f"{split.capitalize()} Epoch {epoch:03d}", leave=False):
+    for images, labels, _ in tqdm(
+        loader, desc=f"{split.capitalize()} Epoch {epoch:03d}", leave=False
+    ):
         images = images.to(device, non_blocking=True)
         labels = labels.to(device, non_blocking=True).float()
 
         logits = model(images).squeeze(1)
-        loss   = criterion(logits, labels)
+        loss = criterion(logits, labels)
 
         probs = torch.sigmoid(logits).cpu().numpy()
         all_labels.extend(labels.cpu().numpy())
@@ -110,13 +117,14 @@ def evaluate(
         total_loss += loss.item()
 
     avg_loss = total_loss / len(loader)
-    metrics  = compute_metrics(np.array(all_labels), np.array(all_probs))
+    metrics = compute_metrics(np.array(all_labels), np.array(all_probs))
     metrics["loss"] = round(avg_loss, 4)
     log_metrics(metrics, split, epoch, logger)
     return metrics
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
+
 
 def main():
     args = parse_args()
@@ -125,22 +133,23 @@ def main():
     cfg = OmegaConf.load(args.config)
 
     # CLI overrides
-    if args.epochs:     cfg.training.epochs     = args.epochs
-    if args.batch_size: cfg.training.batch_size = args.batch_size
-    if args.lr:         cfg.training.lr         = args.lr
+    if args.epochs:
+        cfg.training.epochs = args.epochs
+    if args.batch_size:
+        cfg.training.batch_size = args.batch_size
+    if args.lr:
+        cfg.training.lr = args.lr
 
     # ── Setup ─────────────────────────────────────────────────────────────────
     set_seed(cfg.experiment.seed)
-    device = torch.device(
-        cfg.experiment.device if torch.cuda.is_available() else "cpu"
-    )
+    device = torch.device(cfg.experiment.device if torch.cuda.is_available() else "cpu")
 
     Path(cfg.paths.checkpoint_dir).mkdir(parents=True, exist_ok=True)
     Path(cfg.paths.log_dir).mkdir(parents=True, exist_ok=True)
     Path(cfg.paths.figures_dir).mkdir(parents=True, exist_ok=True)
 
-    logger  = get_logger("train", log_file=f"{cfg.paths.log_dir}/train.log")
-    writer  = SummaryWriter(log_dir=cfg.paths.log_dir)
+    logger = get_logger("train", log_file=f"{cfg.paths.log_dir}/train.log")
+    writer = SummaryWriter(log_dir=cfg.paths.log_dir)
 
     logger.info(f"Experiment : {cfg.experiment.name}")
     logger.info(f"Device     : {device}")
@@ -148,24 +157,24 @@ def main():
 
     # ── Data ──────────────────────────────────────────────────────────────────
     train_loader, val_loader, test_loader, split_info = build_dataloaders(
-        labels_csv           = cfg.paths.labels_csv,
-        images_dir           = cfg.paths.images_dir,
-        image_size           = cfg.dataset.image_size,
-        batch_size           = cfg.training.batch_size,
-        num_workers          = cfg.training.num_workers,
-        min_quality_score    = cfg.dataset.min_quality_score,
-        val_size             = cfg.dataset.val_size,
-        test_size            = cfg.dataset.test_size,
-        use_weighted_sampler = cfg.training.use_weighted_loss,
-        seed                 = cfg.experiment.seed,
+        labels_csv=cfg.paths.labels_csv,
+        images_dir=cfg.paths.images_dir,
+        image_size=cfg.dataset.image_size,
+        batch_size=cfg.training.batch_size,
+        num_workers=cfg.training.num_workers,
+        min_quality_score=cfg.dataset.min_quality_score,
+        val_size=cfg.dataset.val_size,
+        test_size=cfg.dataset.test_size,
+        use_weighted_sampler=cfg.training.use_weighted_loss,
+        seed=cfg.experiment.seed,
     )
 
     # ── Model ─────────────────────────────────────────────────────────────────
     model = build_model(
-        model_name   = cfg.model.architecture,
-        pretrained   = cfg.model.pretrained,
-        dropout_rate = cfg.model.dropout_rate,
-        device       = str(device),
+        model_name=cfg.model.architecture,
+        pretrained=cfg.model.pretrained,
+        dropout_rate=cfg.model.dropout_rate,
+        device=str(device),
     )
 
     # ── Loss ──────────────────────────────────────────────────────────────────
@@ -178,41 +187,42 @@ def main():
         pos_weight = None
 
     criterion = build_criterion(
-        pos_weight       = pos_weight,
-        label_smoothing  = cfg.training.label_smoothing,
+        pos_weight=pos_weight,
+        label_smoothing=cfg.training.label_smoothing,
     ).to(device)
 
     # ── Optimizer ─────────────────────────────────────────────────────────────
     optimizer = torch.optim.AdamW(
         model.parameters(),
-        lr           = cfg.training.lr,
-        weight_decay = cfg.training.weight_decay,
+        lr=cfg.training.lr,
+        weight_decay=cfg.training.weight_decay,
     )
 
     # ── Scheduler ─────────────────────────────────────────────────────────────
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer,
-        T_max  = cfg.training.epochs,
-        eta_min = cfg.training.min_lr,
+        T_max=cfg.training.epochs,
+        eta_min=cfg.training.min_lr,
     )
 
     # ── Early stopping ────────────────────────────────────────────────────────
     early_stopper = EarlyStopping(
-        patience = cfg.training.early_stopping.patience,
-        mode     = cfg.training.early_stopping.mode,
+        patience=cfg.training.early_stopping.patience,
+        mode=cfg.training.early_stopping.mode,
     )
 
     # ── Resume ────────────────────────────────────────────────────────────────
-    start_epoch  = 1
+    start_epoch = 1
     best_val_auc = 0.0
 
     if args.resume:
         from utils import load_checkpoint
+
         start_epoch, prev_metrics = load_checkpoint(
             args.resume, model, optimizer, device=str(device)
         )
-        start_epoch  += 1
-        best_val_auc  = prev_metrics.get("auc", 0.0)
+        start_epoch += 1
+        best_val_auc = prev_metrics.get("auc", 0.0)
         logger.info(f"Resumed from epoch {start_epoch - 1}, best AUC = {best_val_auc:.4f}")
 
     # ── Training loop ─────────────────────────────────────────────────────────
@@ -227,9 +237,7 @@ def main():
         train_metrics = train_one_epoch(
             model, train_loader, criterion, optimizer, device, epoch, logger
         )
-        val_metrics = evaluate(
-            model, val_loader, criterion, device, epoch, "val", logger
-        )
+        val_metrics = evaluate(model, val_loader, criterion, device, epoch, "val", logger)
 
         scheduler.step()
 
@@ -248,12 +256,12 @@ def main():
         if val_auc > best_val_auc:
             best_val_auc = val_auc
             save_checkpoint(
-                model     = model,
-                optimizer = optimizer,
-                epoch     = epoch,
-                metrics   = val_metrics,
-                path      = f"{cfg.paths.checkpoint_dir}/best_model.pth",
-                config    = OmegaConf.to_container(cfg),
+                model=model,
+                optimizer=optimizer,
+                epoch=epoch,
+                metrics=val_metrics,
+                path=f"{cfg.paths.checkpoint_dir}/best_model.pth",
+                config=OmegaConf.to_container(cfg),
             )
             logger.info(f"  ✓ Best model saved  (val_auc = {best_val_auc:.4f})")
 
@@ -263,7 +271,9 @@ def main():
             break
 
     elapsed = time.time() - t0
-    logger.info(f"\nTraining complete in {elapsed / 60:.1f} min | Best val AUC = {best_val_auc:.4f}")
+    logger.info(
+        f"\nTraining complete in {elapsed / 60:.1f} min | Best val AUC = {best_val_auc:.4f}"
+    )
 
     # ── Final test evaluation ─────────────────────────────────────────────────
     logger.info("\n" + "=" * 60)
@@ -271,10 +281,8 @@ def main():
     logger.info("=" * 60)
 
     from utils import load_checkpoint
-    load_checkpoint(
-        f"{cfg.paths.checkpoint_dir}/best_model.pth",
-        model, device=str(device)
-    )
+
+    load_checkpoint(f"{cfg.paths.checkpoint_dir}/best_model.pth", model, device=str(device))
     test_metrics = evaluate(
         model, test_loader, criterion, device, epoch=0, split="test", logger=logger
     )
@@ -285,8 +293,8 @@ def main():
 
     # Save history and test results
     pd.DataFrame(history["train"]).to_csv(f"{cfg.paths.log_dir}/train_history.csv", index=False)
-    pd.DataFrame(history["val"]).to_csv(f"{cfg.paths.log_dir}/val_history.csv",   index=False)
-    pd.DataFrame([test_metrics]).to_csv(f"{cfg.paths.log_dir}/test_results.csv",   index=False)
+    pd.DataFrame(history["val"]).to_csv(f"{cfg.paths.log_dir}/val_history.csv", index=False)
+    pd.DataFrame([test_metrics]).to_csv(f"{cfg.paths.log_dir}/test_results.csv", index=False)
     logger.info(f"\nLogs saved to: {cfg.paths.log_dir}")
 
     writer.close()

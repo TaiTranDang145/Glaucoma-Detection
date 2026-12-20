@@ -28,12 +28,16 @@ class DiscBaselineInferenceTests(unittest.TestCase):
         self.image_path = self.data_root / "sample.png"
         Image.new("RGB", (10, 12), color=(20, 40, 60)).save(self.image_path)
         self.manifest_path = self.root / "manifest.csv"
-        pd.DataFrame([{
-            "image_path": "sample.png",
-            "domain": "TEST",
-            "label": 1,
-            "patient_id": "",
-        }]).to_csv(self.manifest_path, index=False)
+        pd.DataFrame(
+            [
+                {
+                    "image_path": "sample.png",
+                    "domain": "TEST",
+                    "label": 1,
+                    "patient_id": "",
+                }
+            ]
+        ).to_csv(self.manifest_path, index=False)
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -105,10 +109,12 @@ class DiscBaselineInferenceTests(unittest.TestCase):
 
     def test_same_stem_with_different_extensions_gets_distinct_mask_paths(self):
         Image.new("RGB", (10, 12), color=(100, 40, 20)).save(self.data_root / "sample.jpg")
-        pd.DataFrame([
-            {"image_path": "sample.png", "domain": "TEST", "label": 1, "patient_id": ""},
-            {"image_path": "sample.jpg", "domain": "TEST", "label": 0, "patient_id": ""},
-        ]).to_csv(self.manifest_path, index=False)
+        pd.DataFrame(
+            [
+                {"image_path": "sample.png", "domain": "TEST", "label": 1, "patient_id": ""},
+                {"image_path": "sample.jpg", "domain": "TEST", "label": 0, "patient_id": ""},
+            ]
+        ).to_csv(self.manifest_path, index=False)
         disc, cup = self._masks()
 
         csv_path = run_inference(
@@ -129,9 +135,9 @@ class DiscBaselineInferenceTests(unittest.TestCase):
             load_segmenter(cfg)
 
     def test_missing_checkpoint_is_reported(self):
-        cfg = OmegaConf.create({
-            "segmenter": {"factory": "some.module:make_segmenter", "checkpoint": ""}
-        })
+        cfg = OmegaConf.create(
+            {"segmenter": {"factory": "some.module:make_segmenter", "checkpoint": ""}}
+        )
 
         with self.assertRaisesRegex(ValueError, "segmenter.checkpoint"):
             load_segmenter(cfg)

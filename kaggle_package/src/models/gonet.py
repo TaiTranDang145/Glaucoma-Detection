@@ -1,9 +1,8 @@
 """GONet: DINOv2 ViT-B/14 fine-tuned for binary GON classification."""
 
+import timm
 import torch
 import torch.nn as nn
-import timm
-
 
 DINO_MODEL = "vit_base_patch14_dinov2.lvd142m"
 

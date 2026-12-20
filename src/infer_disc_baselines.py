@@ -14,7 +14,6 @@ from PIL import Image
 
 from src.metrics.optic_disc import CDRResult, calculate_vertical_cdr
 
-
 REPO_ROOT = Path(__file__).absolute().parents[1]
 OUTPUT_COLUMNS = [
     "image_path",
@@ -64,9 +63,13 @@ def run_inference(
         try:
             common = os.path.commonpath((str(data_root), str(image_path)))
         except ValueError as exc:
-            raise ValueError("Manifest image_path must resolve under data_root: {}".format(row["image_path"])) from exc
+            raise ValueError(
+                "Manifest image_path must resolve under data_root: {}".format(row["image_path"])
+            ) from exc
         if os.path.normcase(common) != os.path.normcase(str(data_root)):
-            raise ValueError("Manifest image_path must resolve under data_root: {}".format(row["image_path"]))
+            raise ValueError(
+                "Manifest image_path must resolve under data_root: {}".format(row["image_path"])
+            )
         relative_image = Path(os.path.relpath(str(image_path), str(data_root)))
         if not image_path.is_file():
             raise FileNotFoundError("Fundus image not found: {}".format(image_path))
@@ -75,7 +78,9 @@ def run_inference(
             image_rgb = np.asarray(source.convert("RGB"))
         predictions = segmenter.predict_masks(image_rgb)
         if not isinstance(predictions, (tuple, list)) or len(predictions) != 2:
-            raise ValueError("Segmenter.predict_masks must return (optic_disc_mask, optic_cup_mask).")
+            raise ValueError(
+                "Segmenter.predict_masks must return (optic_disc_mask, optic_cup_mask)."
+            )
         disc = np.asarray(predictions[0])
         cup = np.asarray(predictions[1])
 
@@ -100,7 +105,9 @@ def run_inference(
             if safe_domain in {"", ".", ".."}:
                 safe_domain = "unknown_domain"
             mask_relative = (
-                Path("masks") / safe_domain / relative_image.parent
+                Path("masks")
+                / safe_domain
+                / relative_image.parent
                 / (relative_image.name + "_od.png")
             )
             od_output = output_dir / mask_relative
@@ -111,19 +118,21 @@ def run_inference(
             od_mask_path = mask_relative.as_posix()
             oc_mask_path = oc_output.relative_to(output_dir).as_posix()
 
-        records.append({
-            "image_path": relative_image.as_posix(),
-            "patient_id": row["patient_id"],
-            "domain": row["domain"],
-            "ground_truth": _ground_truth(row["label"], image_path),
-            "cdr": result.cdr,
-            "rdr": float("nan"),
-            "segmentation_valid": result.segmentation_valid,
-            "segmentation_status": result.status,
-            "rdr_status": "unverified_mask_level_definition",
-            "od_mask_path": od_mask_path,
-            "oc_mask_path": oc_mask_path,
-        })
+        records.append(
+            {
+                "image_path": relative_image.as_posix(),
+                "patient_id": row["patient_id"],
+                "domain": row["domain"],
+                "ground_truth": _ground_truth(row["label"], image_path),
+                "cdr": result.cdr,
+                "rdr": float("nan"),
+                "segmentation_valid": result.segmentation_valid,
+                "segmentation_status": result.status,
+                "rdr_status": "unverified_mask_level_definition",
+                "od_mask_path": od_mask_path,
+                "oc_mask_path": oc_mask_path,
+            }
+        )
 
     result_path = output_dir / "disc_baselines.csv"
     pd.DataFrame(records, columns=OUTPUT_COLUMNS).to_csv(result_path, index=False)
@@ -189,8 +198,12 @@ def main(argv=None):
         segmenter = load_segmenter(cfg)
         paths = cfg.get("paths", {})
         data_root = _repo_relative(args.data_root or paths.get("data_root", "data"))
-        manifest_path = _repo_relative(args.manifest or paths.get("manifest", "data/manifests/gonet_msd.csv"))
-        output_dir = _repo_relative(args.output_dir or paths.get("output_dir", "outputs/disc_baselines"))
+        manifest_path = _repo_relative(
+            args.manifest or paths.get("manifest", "data/manifests/gonet_msd.csv")
+        )
+        output_dir = _repo_relative(
+            args.output_dir or paths.get("output_dir", "outputs/disc_baselines")
+        )
         result_path = run_inference(manifest_path, data_root, output_dir, segmenter)
     except (ValueError, FileNotFoundError, ImportError) as exc:
         parser.error(str(exc))

@@ -7,22 +7,20 @@ Compares:
 """
 
 import json
-import os
-from pathlib import Path
 import random
 import sys
 import time
-from typing import Dict, List, Tuple
+from pathlib import Path
+from typing import Dict, Tuple
 
 import cv2
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import brier_score_loss, confusion_matrix, roc_auc_score, roc_curve
-from sklearn.preprocessing import StandardScaler
 import timm
 import torch
 import torch.nn as nn
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import brier_score_loss, confusion_matrix, roc_auc_score, roc_curve
 from torch.utils.data import DataLoader, Dataset, TensorDataset
 from torch.utils.flop_counter import FlopCounterMode
 
@@ -38,7 +36,9 @@ def seed_everything(seed: int = 42):
     torch.backends.cudnn.benchmark = False
 
 
-def compute_bootstrap_cis(df_eval: pd.DataFrame, score_col: str, n_iterations: int = 2000, seed: int = 42):
+def compute_bootstrap_cis(
+    df_eval: pd.DataFrame, score_col: str, n_iterations: int = 2000, seed: int = 42
+):
     np.random.seed(seed)
     n_eyes = len(df_eval)
     eye_aucs = []
@@ -54,7 +54,9 @@ def compute_bootstrap_cis(df_eval: pd.DataFrame, score_col: str, n_iterations: i
     cluster_aucs = []
     for _ in range(n_iterations):
         sampled_patients = np.random.choice(patients, size=n_patients, replace=True)
-        sampled_rows = pd.concat([df_eval[df_eval["patient_id"] == p] for p in sampled_patients], ignore_index=True)
+        sampled_rows = pd.concat(
+            [df_eval[df_eval["patient_id"] == p] for p in sampled_patients], ignore_index=True
+        )
         if len(sampled_rows["label"].unique()) > 1:
             cluster_aucs.append(roc_auc_score(sampled_rows["label"], sampled_rows[score_col]))
     ci_cluster = np.percentile(cluster_aucs, [2.5, 97.5]).round(4).tolist()
@@ -89,7 +91,9 @@ class SimpleFundusDataset(Dataset):
         }
 
 
-def extract_dinov2_features(model: nn.Module, loader: DataLoader, device: torch.device) -> Tuple[torch.Tensor, torch.Tensor]:
+def extract_dinov2_features(
+    model: nn.Module, loader: DataLoader, device: torch.device
+) -> Tuple[torch.Tensor, torch.Tensor]:
     model.eval()
     feats = []
     labels = []
@@ -155,7 +159,9 @@ def train_dinov2_head_single_seed(
             v_probs = torch.sigmoid(v_logits).squeeze(1).cpu().numpy()
             v_auc = float(roc_auc_score(y_val.numpy(), v_probs))
 
-        is_best = (v_auc > best_val_auc) or (np.isclose(v_auc, best_val_auc) and v_loss < best_val_loss)
+        is_best = (v_auc > best_val_auc) or (
+            np.isclose(v_auc, best_val_auc) and v_loss < best_val_loss
+        )
         if is_best:
             best_val_auc = v_auc
             best_val_loss = v_loss
@@ -196,7 +202,9 @@ def train_dinov2_head_single_seed(
     test_preds_df["prediction_binary"] = (test_probs_raw >= optimal_thresh).astype(int)
 
     test_auc = float(roc_auc_score(test_y, test_probs_raw))
-    ci_eye, ci_cluster = compute_bootstrap_cis(test_preds_df, "prob_raw", n_iterations=2000, seed=seed)
+    ci_eye, ci_cluster = compute_bootstrap_cis(
+        test_preds_df, "prob_raw", n_iterations=2000, seed=seed
+    )
     tn, fp, fn, tp = confusion_matrix(test_y, test_preds_df["prediction_binary"]).ravel()
     sens = float(tp / (tp + fn)) if (tp + fn) > 0 else 0.0
     spec = float(tn / (tn + fp)) if (tn + fp) > 0 else 0.0
@@ -222,7 +230,9 @@ def train_dinov2_head_single_seed(
 def main():
     print("=== DINOv2 Foundation Model Heavy Reference Evaluation ===")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Compute Device: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'})")
+    print(
+        f"Compute Device: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'})"
+    )
 
     manifest_p = Path("data/manifests/papila_morphology.csv")
     df = pd.read_csv(manifest_p)
@@ -236,20 +246,30 @@ def main():
 
     # 1. Instantiate DINOv2 ViT-B/14
     print("\n--- 1. Loading Pre-trained DINOv2 ViT-B/14 ---")
-    dino_model = timm.create_model("vit_base_patch14_dinov2", pretrained=True, num_classes=0, dynamic_img_size=True).to(device)
+    dino_model = timm.create_model(
+        "vit_base_patch14_dinov2", pretrained=True, num_classes=0, dynamic_img_size=True
+    ).to(device)
     total_params = sum(p.numel() for p in dino_model.parameters())
-    print(f"DINOv2 Parameters: {total_params:,} ({total_params/1e6:.2f}M)")
+    print(f"DINOv2 Parameters: {total_params:,} ({total_params / 1e6:.2f}M)")
 
     # 2. Extract features
     print("\n--- 2. Extracting DINOv2 Frozen Features for PAPILA ---")
-    tr_loader = DataLoader(SimpleFundusDataset(train_df, img_dir), batch_size=16, shuffle=False, num_workers=4)
-    v_loader = DataLoader(SimpleFundusDataset(val_df, img_dir), batch_size=16, shuffle=False, num_workers=4)
-    te_loader = DataLoader(SimpleFundusDataset(test_df, img_dir), batch_size=16, shuffle=False, num_workers=4)
+    tr_loader = DataLoader(
+        SimpleFundusDataset(train_df, img_dir), batch_size=16, shuffle=False, num_workers=4
+    )
+    v_loader = DataLoader(
+        SimpleFundusDataset(val_df, img_dir), batch_size=16, shuffle=False, num_workers=4
+    )
+    te_loader = DataLoader(
+        SimpleFundusDataset(test_df, img_dir), batch_size=16, shuffle=False, num_workers=4
+    )
 
     X_train, y_train = extract_dinov2_features(dino_model, tr_loader, device)
     X_val, y_val = extract_dinov2_features(dino_model, v_loader, device)
     X_test, y_test = extract_dinov2_features(dino_model, te_loader, device)
-    print(f"Extracted features shape: Train {X_train.shape}, Val {X_val.shape}, Test {X_test.shape}")
+    print(
+        f"Extracted features shape: Train {X_train.shape}, Val {X_val.shape}, Test {X_test.shape}"
+    )
 
     # 3. Train probe head across 5 seeds
     print("\n--- 3. Training Linear Probe across 5 Seeds ---")
@@ -259,12 +279,25 @@ def main():
 
     for s in seeds:
         df_p, met = train_dinov2_head_single_seed(
-            s, X_train, y_train, X_val, y_val, X_test, y_test, test_df, device, epochs=50, batch_size=16, lr=1e-3
+            s,
+            X_train,
+            y_train,
+            X_val,
+            y_val,
+            X_test,
+            y_test,
+            test_df,
+            device,
+            epochs=50,
+            batch_size=16,
+            lr=1e-3,
         )
         dino_runs.append(met)
         seed_preds[s] = df_p
         df_p.to_csv(out_dir / f"dinov2_seed_{s}_test_predictions.csv", index=False)
-        print(f"  Seed {s} -> Test AUC: {met['test_auc']:.4f} | Sens: {met['sensitivity']:.4f} | Spec: {met['specificity']:.4f} | Brier: {met['brier_calibrated']:.4f}")
+        print(
+            f"  Seed {s} -> Test AUC: {met['test_auc']:.4f} | Sens: {met['sensitivity']:.4f} | Spec: {met['specificity']:.4f} | Brier: {met['brier_calibrated']:.4f}"
+        )
 
     aucs = [m["test_auc"] for m in dino_runs]
     briers = [m["brier_calibrated"] for m in dino_runs]
@@ -346,15 +379,25 @@ def main():
     print("\n" + "=" * 80)
     print("DINOV2 FOUNDATION MODEL REFERENCE RESULTS")
     print("=" * 80)
-    print(f"DINOv2 ViT-B/14 Mean AUC:      {mean_auc:.4f} ± {std_auc:.4f} (range: {np.min(aucs):.4f} - {np.max(aucs):.4f}) | Ensemble: {ens_auc:.4f}")
-    print(f"DINOv2 Mean Sensitivity:       {np.mean(sens)*100:.1f}%")
-    print(f"DINOv2 Mean Specificity:       {np.mean(spec)*100:.1f}%")
+    print(
+        f"DINOv2 ViT-B/14 Mean AUC:      {mean_auc:.4f} ± {std_auc:.4f} (range: {np.min(aucs):.4f} - {np.max(aucs):.4f}) | Ensemble: {ens_auc:.4f}"
+    )
+    print(f"DINOv2 Mean Sensitivity:       {np.mean(sens) * 100:.1f}%")
+    print(f"DINOv2 Mean Specificity:       {np.mean(spec) * 100:.1f}%")
     print(f"DINOv2 Calibrated Brier:       {np.mean(briers):.4f}")
     print("-" * 80)
-    print(f"Parameters:                    {bench_res['params_m']}M params (~{bench_res['checkpoint_size_mb']} MB)")
-    print(f"FLOPs:                         {bench_res['gflops']} GFLOPs ({bench_res['mmacs']} MMACs)")
-    print(f"GPU Latency RTX 3050:          {bench_res['gpu_latency_ms']} ± {bench_res['gpu_std_ms']} ms ({bench_res['gpu_fps']} FPS)")
-    print(f"CPU Latency Intel Core:        {bench_res['cpu_latency_ms']} ± {bench_res['cpu_std_ms']} ms ({bench_res['cpu_fps']} FPS)")
+    print(
+        f"Parameters:                    {bench_res['params_m']}M params (~{bench_res['checkpoint_size_mb']} MB)"
+    )
+    print(
+        f"FLOPs:                         {bench_res['gflops']} GFLOPs ({bench_res['mmacs']} MMACs)"
+    )
+    print(
+        f"GPU Latency RTX 3050:          {bench_res['gpu_latency_ms']} ± {bench_res['gpu_std_ms']} ms ({bench_res['gpu_fps']} FPS)"
+    )
+    print(
+        f"CPU Latency Intel Core:        {bench_res['cpu_latency_ms']} ± {bench_res['cpu_std_ms']} ms ({bench_res['cpu_fps']} FPS)"
+    )
     print("=" * 80)
 
 

@@ -5,10 +5,9 @@ Utility functions: seed setting, checkpoint I/O, metric computation,
 early stopping, and logging helpers.
 """
 
+import logging
 import os
 import random
-import json
-import logging
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
@@ -16,13 +15,16 @@ import numpy as np
 import torch
 import torch.nn as nn
 from sklearn.metrics import (
-    roc_auc_score, f1_score, accuracy_score,
-    confusion_matrix, classification_report,
-    precision_score, recall_score,
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
 )
 
-
 # ── Reproducibility ───────────────────────────────────────────────────────────
+
 
 def set_seed(seed: int = 42) -> None:
     """Sets all random seeds for full reproducibility."""
@@ -37,6 +39,7 @@ def set_seed(seed: int = 42) -> None:
 
 
 # ── Logging ───────────────────────────────────────────────────────────────────
+
 
 def get_logger(name: str, log_file: Optional[str] = None) -> logging.Logger:
     """
@@ -73,6 +76,7 @@ def get_logger(name: str, log_file: Optional[str] = None) -> logging.Logger:
 
 # ── Metrics ───────────────────────────────────────────────────────────────────
 
+
 def compute_metrics(
     labels: np.ndarray,
     probs: np.ndarray,
@@ -91,24 +95,24 @@ def compute_metrics(
     """
     preds = (probs >= threshold).astype(int)
 
-    auc       = roc_auc_score(labels, probs)
-    accuracy  = accuracy_score(labels, preds)
-    f1        = f1_score(labels, preds, zero_division=0)
+    auc = roc_auc_score(labels, probs)
+    accuracy = accuracy_score(labels, preds)
+    f1 = f1_score(labels, preds, zero_division=0)
     precision = precision_score(labels, preds, zero_division=0)
-    recall    = recall_score(labels, preds, zero_division=0)   # sensitivity
+    recall = recall_score(labels, preds, zero_division=0)  # sensitivity
 
     # Specificity = TN / (TN + FP)
     tn, fp, fn, tp = confusion_matrix(labels, preds, labels=[0, 1]).ravel()
     specificity = tn / (tn + fp + 1e-8)
 
     return {
-        "auc":         round(float(auc),         4),
-        "brier":       round(float(np.mean((probs - labels) ** 2)), 4),
-        "accuracy":    round(float(accuracy),     4),
-        "f1":          round(float(f1),           4),
-        "sensitivity": round(float(recall),       4),
-        "specificity": round(float(specificity),  4),
-        "precision":   round(float(precision),    4),
+        "auc": round(float(auc), 4),
+        "brier": round(float(np.mean((probs - labels) ** 2)), 4),
+        "accuracy": round(float(accuracy), 4),
+        "f1": round(float(f1), 4),
+        "sensitivity": round(float(recall), 4),
+        "specificity": round(float(specificity), 4),
+        "precision": round(float(precision), 4),
     }
 
 
@@ -125,6 +129,7 @@ def log_metrics(metrics: Dict[str, float], split: str, epoch: int, logger: loggi
 
 
 # ── Checkpoint ────────────────────────────────────────────────────────────────
+
 
 def save_checkpoint(
     model: nn.Module,
@@ -147,11 +152,11 @@ def save_checkpoint(
     """
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     checkpoint = {
-        "epoch":       epoch,
+        "epoch": epoch,
         "model_state": model.state_dict(),
         "optim_state": optimizer.state_dict(),
-        "metrics":     metrics,
-        "config":      config,
+        "metrics": metrics,
+        "config": config,
     }
     torch.save(checkpoint, path)
 
@@ -178,13 +183,14 @@ def load_checkpoint(
     model.load_state_dict(checkpoint["model_state"])
     if optimizer and "optim_state" in checkpoint:
         optimizer.load_state_dict(checkpoint["optim_state"])
-    epoch   = checkpoint.get("epoch", 0)
+    epoch = checkpoint.get("epoch", 0)
     metrics = checkpoint.get("metrics", {})
     print(f"[Utils] Checkpoint loaded from '{path}' (epoch {epoch})")
     return epoch, metrics
 
 
 # ── Early Stopping ────────────────────────────────────────────────────────────
+
 
 class EarlyStopping:
     """
@@ -197,12 +203,12 @@ class EarlyStopping:
     """
 
     def __init__(self, patience: int = 10, mode: str = "max", delta: float = 1e-4):
-        self.patience  = patience
-        self.mode      = mode
-        self.delta     = delta
-        self.counter   = 0
-        self.best      = None
-        self.stopped   = False
+        self.patience = patience
+        self.mode = mode
+        self.delta = delta
+        self.counter = 0
+        self.best = None
+        self.stopped = False
 
     def __call__(self, value: float) -> bool:
         """
@@ -216,9 +222,7 @@ class EarlyStopping:
             return False
 
         improved = (
-            value > self.best + self.delta
-            if self.mode == "max"
-            else value < self.best - self.delta
+            value > self.best + self.delta if self.mode == "max" else value < self.best - self.delta
         )
 
         if improved:

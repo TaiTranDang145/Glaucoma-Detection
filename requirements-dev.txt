@@ -1,0 +1,4 @@
+-r requirements.txt
+
+# Keep local formatting and CI on the same version.
+ruff==0.17.8

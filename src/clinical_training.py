@@ -2,24 +2,38 @@
 
 import argparse
 import hashlib
-from pathlib import Path
 import random
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import torch
 from PIL import Image
 from scipy.special import expit
 from sklearn.metrics import brier_score_loss, confusion_matrix, roc_auc_score
-import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset, get_worker_info
 
 from src.clinical_protocol import (
-    PREPROCESS, ClinicalBundle, ClinicalImageDataset, FusionHead, aligned_features,
-    assign_roles, calibrated_probability, cpu_state, environment_info, fit_calibrator,
-    nested_fold_plan, require_disjoint, save_bundle, save_checkpoint, select_threshold,
-    sha256_file, validate_roles, write_json,
+    PREPROCESS,
+    ClinicalBundle,
+    ClinicalImageDataset,
+    FusionHead,
+    aligned_features,
+    assign_roles,
+    calibrated_probability,
+    cpu_state,
+    environment_info,
+    fit_calibrator,
+    nested_fold_plan,
+    require_disjoint,
+    save_bundle,
+    save_checkpoint,
+    select_threshold,
+    sha256_file,
+    validate_roles,
+    write_json,
 )
 from src.models.mobilenetv3 import MobileNetV3Classifier
 from src.models.segmenter import MobileNetV3UNet
@@ -37,7 +51,7 @@ def seed_run(seed):
 
 
 def seed_loader_worker(_):
-    seed = torch.initial_seed() % (2 ** 32)
+    seed = torch.initial_seed() % (2**32)
     random.seed(seed)
     np.random.seed(seed)
     info = get_worker_info()
@@ -46,18 +60,26 @@ def seed_loader_worker(_):
 
 
 def image_loader(frame, branch, config, training=False, masks=False, seed=42):
-    dataset = ClinicalImageDataset(frame, branch, training,
-                                   config["mask_dir"] if masks else None, seed)
-    return DataLoader(dataset, batch_size=config["batch_size"], shuffle=training,
-                      num_workers=config["workers"], worker_init_fn=seed_loader_worker,
-                      persistent_workers=config["workers"] > 0,
-                      generator=torch.Generator().manual_seed(seed),
-                      pin_memory=str(config["device"]).startswith("cuda"))
+    dataset = ClinicalImageDataset(
+        frame, branch, training, config["mask_dir"] if masks else None, seed
+    )
+    return DataLoader(
+        dataset,
+        batch_size=config["batch_size"],
+        shuffle=training,
+        num_workers=config["workers"],
+        worker_init_fn=seed_loader_worker,
+        persistent_workers=config["workers"] > 0,
+        generator=torch.Generator().manual_seed(seed),
+        pin_memory=str(config["device"]).startswith("cuda"),
+    )
 
 
 def partition_record(frame):
-    return {"image_ids": frame.image_id.tolist(),
-            "patient_ids": sorted(frame.patient_id.unique().tolist())}
+    return {
+        "image_ids": frame.image_id.tolist(),
+        "patient_ids": sorted(frame.patient_id.unique().tolist()),
+    }
 
 
 def select_rows(frame, image_ids):
@@ -75,16 +97,24 @@ def fit_image_model(factory, branch, train, selection, config, seed, epochs, sch
     initial_digest = hashlib.sha256()
     for key, value in model.state_dict().items():
         initial_digest.update(key.encode())
-        initial_digest.update(value.detach().cpu().contiguous().reshape(-1).view(torch.uint8).numpy().tobytes())
+        initial_digest.update(
+            value.detach().cpu().contiguous().reshape(-1).view(torch.uint8).numpy().tobytes()
+        )
     train_loader = image_loader(train, branch, config, True, branch == "segmenter", seed)
-    val_loader = (image_loader(selection, branch, config, masks=branch == "segmenter")
-                  if selection is not None else None)
+    val_loader = (
+        image_loader(selection, branch, config, masks=branch == "segmenter")
+        if selection is not None
+        else None
+    )
     if branch == "segmenter":
         loss_fn, lr = CombinedBCEDiceLoss(), config["segmenter_lr"]
     else:
         count = train.label.value_counts()
-        loss_fn = nn.BCEWithLogitsLoss(pos_weight=torch.tensor([count[0] / count[1]],
-                                          dtype=torch.float32, device=config["device"]))
+        loss_fn = nn.BCEWithLogitsLoss(
+            pos_weight=torch.tensor(
+                [count[0] / count[1]], dtype=torch.float32, device=config["device"]
+            )
+        )
         lr = config["global_lr"]
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=config["weight_decay"])
     horizon = schedule_epochs or epochs
@@ -94,7 +124,7 @@ def fit_image_model(factory, branch, train, selection, config, seed, epochs, sch
     for epoch in range(1, epochs + 1):
         started = time.perf_counter()
         model.train()
-        train_loss = 0.
+        train_loss = 0.0
         for batch in train_loader:
             x = batch["image"].to(config["device"])
             target = batch["mask"] if branch == "segmenter" else batch["label"][:, None]
@@ -116,33 +146,54 @@ def fit_image_model(factory, branch, train, selection, config, seed, epochs, sch
                     logits = model(batch["image"].to(config["device"]))
                     losses.append((loss_fn(logits, target).item(), len(target)))
                     if branch == "segmenter":
-                        p, t = torch.sigmoid(logits) >= .5, target >= .5
+                        p, t = torch.sigmoid(logits) >= 0.5, target >= 0.5
                         intersection = (p & t).sum((2, 3)).float()
                         dice = (2 * intersection + 1e-6) / (p.sum((2, 3)) + t.sum((2, 3)) + 1e-6)
                         scores.extend(dice.mean(1).cpu().tolist())
                     else:
                         scores.extend(logits.flatten().cpu().tolist())
                         targets.extend(target.flatten().cpu().tolist())
-            score = float(np.mean(scores)) if branch == "segmenter" else float(roc_auc_score(targets, scores))
+            score = (
+                float(np.mean(scores))
+                if branch == "segmenter"
+                else float(roc_auc_score(targets, scores))
+            )
             val_loss = sum(loss * n for loss, n in losses) / len(selection)
             record.update(selection_score=score, selection_loss=val_loss)
             if score > best_score or (score == best_score and val_loss < best_loss):
-                best_score, best_loss, best_epoch, best_state = score, val_loss, epoch, cpu_state(model)
+                best_score, best_loss, best_epoch, best_state = (
+                    score,
+                    val_loss,
+                    epoch,
+                    cpu_state(model),
+                )
         history.append(record)
-        selection_text = (f" selection={record['selection_score']:.5f}" if selection is not None else " refit")
-        print(f"{branch} seed={seed} epoch={epoch}/{epochs}"
-              f" train_loss={record['train_loss']:.5f}{selection_text}"
-              f" elapsed={time.perf_counter() - started:.1f}s", flush=True)
+        selection_text = (
+            f" selection={record['selection_score']:.5f}" if selection is not None else " refit"
+        )
+        print(
+            f"{branch} seed={seed} epoch={epoch}/{epochs}"
+            f" train_loss={record['train_loss']:.5f}{selection_text}"
+            f" elapsed={time.perf_counter() - started:.1f}s",
+            flush=True,
+        )
     if selection is None:
         best_epoch = epochs
     else:
         model.load_state_dict(best_state)
     model.eval()
-    metadata = {"branch": branch, "seed": seed, "selected_epoch": best_epoch,
-                "initial_state_sha256": initial_digest.hexdigest(),
-                "schedule_horizon": horizon, "train": partition_record(train),
-                "selection": partition_record(selection) if selection is not None else None,
-                "history": history, "config": config, "preprocessing": PREPROCESS}
+    metadata = {
+        "branch": branch,
+        "seed": seed,
+        "selected_epoch": best_epoch,
+        "initial_state_sha256": initial_digest.hexdigest(),
+        "schedule_horizon": horizon,
+        "train": partition_record(train),
+        "selection": partition_record(selection) if selection is not None else None,
+        "history": history,
+        "config": config,
+        "preprocessing": PREPROCESS,
+    }
     return model, metadata
 
 
@@ -153,9 +204,15 @@ def predict_cdr(model, frame, config):
     for batch in image_loader(frame, "segmenter", config):
         probabilities = torch.sigmoid(model(batch["image"].to(config["device"]))).cpu().numpy()
         for image_id, masks in zip(batch["image_id"], probabilities):
-            cdr, disc_height, cup_height = compute_predicted_cdr(masks[0] >= .5, masks[1] >= .5)
-            records.append({"image_id": image_id, "cdr_pred": cdr,
-                            "disc_height_pred": disc_height, "cup_height_pred": cup_height})
+            cdr, disc_height, cup_height = compute_predicted_cdr(masks[0] >= 0.5, masks[1] >= 0.5)
+            records.append(
+                {
+                    "image_id": image_id,
+                    "cdr_pred": cdr,
+                    "disc_height_pred": disc_height,
+                    "cup_height_pred": cup_height,
+                }
+            )
     return pd.DataFrame(records)
 
 
@@ -178,23 +235,46 @@ def train_nested_oof(train, plans, config, output_dir, seed, factory=None):
         if set(selection_train.image_id) | set(selection_val.image_id) != set(outer_train.image_id):
             raise ValueError("Inner partitions must cover outer training patients")
         print(f"OOF fold {fold}: inner selection, then outer-train refit", flush=True)
-        selected, selection_info = fit_image_model(factory, "segmenter", selection_train, selection_val,
-                                                  config, seed + fold, config["segmenter_epochs"])
+        selected, selection_info = fit_image_model(
+            factory,
+            "segmenter",
+            selection_train,
+            selection_val,
+            config,
+            seed + fold,
+            config["segmenter_epochs"],
+        )
         fold_dir = output_dir / f"fold_{fold}"
         save_checkpoint(fold_dir / "selection.pt", selected, selection_info)
         selected_epoch = selection_info["selected_epoch"]
         del selected
-        refit, refit_info = fit_image_model(factory, "segmenter", outer_train, None, config,
-                                          seed + fold, selected_epoch, config["segmenter_epochs"])
-        refit_info.update(fold=fold, heldout=partition_record(held), selection_epoch_source="inner_validation")
+        refit, refit_info = fit_image_model(
+            factory,
+            "segmenter",
+            outer_train,
+            None,
+            config,
+            seed + fold,
+            selected_epoch,
+            config["segmenter_epochs"],
+        )
+        refit_info.update(
+            fold=fold, heldout=partition_record(held), selection_epoch_source="inner_validation"
+        )
         save_checkpoint(fold_dir / "refit.pt", refit, refit_info)
         # Held-out pixels/GT are never read during epoch selection or refit.
         predicted = predict_cdr(refit, held, config)
         predicted["fold"] = fold
         predicted.to_csv(fold_dir / "heldout_predictions.csv", index=False)
         all_predictions.append(predicted)
-        evidence.append({"fold": fold, "selected_epoch": selected_epoch,
-                         "selection": selection_info, "refit": refit_info})
+        evidence.append(
+            {
+                "fold": fold,
+                "selected_epoch": selected_epoch,
+                "selection": selection_info,
+                "refit": refit_info,
+            }
+        )
         del refit
     predictions = pd.concat(all_predictions, ignore_index=True)
     if predictions.image_id.duplicated().any() or set(predictions.image_id) != set(train.image_id):
@@ -212,9 +292,13 @@ def extract_features(model, frame, config, checkpoint):
     for batch in image_loader(frame, "global", config):
         values.append(model.extract_features(batch["image"].to(config["device"])).cpu())
         ids.extend(batch["image_id"])
-    return {"image_ids": ids, "features": torch.cat(values), "checkpoint_sha256": sha256_file(checkpoint),
-            "preprocessing": PREPROCESS,
-            "row_metadata": frame[["image_id", "patient_id", "label", "role"]].to_dict("records")}
+    return {
+        "image_ids": ids,
+        "features": torch.cat(values),
+        "checkpoint_sha256": sha256_file(checkpoint),
+        "preprocessing": PREPROCESS,
+        "row_metadata": frame[["image_id", "patient_id", "label", "role"]].to_dict("records"),
+    }
 
 
 def head_inputs(features, normalized_cdr, mode="global_cdr"):
@@ -235,7 +319,7 @@ def head_inputs(features, normalized_cdr, mode="global_cdr"):
 def make_head(width, mode):
     # LayerNorm(1) would erase the only CDR feature; a scalar logistic head
     # retains it. All modes use the same dropout and optimization budget.
-    return nn.Sequential(nn.Dropout(.2), nn.Linear(1, 1)) if mode == "cdr" else FusionHead(width)
+    return nn.Sequential(nn.Dropout(0.2), nn.Linear(1, 1)) if mode == "cdr" else FusionHead(width)
 
 
 def fit_fusion(frame, features, cdr, config, seed, mode="global_cdr"):
@@ -250,19 +334,37 @@ def fit_fusion(frame, features, cdr, config, seed, mode="global_cdr"):
     val = frame.role == "val"
     cal = frame.role == "calibration"
     train_cdr = predicted_cdr[train]
-    scaler = {"mean": float(train_cdr.mean()), "scale": float(train_cdr.std()) or 1.,
-              "fit_image_ids": frame.loc[train, "image_id"].tolist(), "feature": "cdr_pred_oof"}
-    normalized = torch.tensor((predicted_cdr - scaler["mean"]) / scaler["scale"], dtype=torch.float32)[:, None]
+    scaler = {
+        "mean": float(train_cdr.mean()),
+        "scale": float(train_cdr.std()) or 1.0,
+        "fit_image_ids": frame.loc[train, "image_id"].tolist(),
+        "feature": "cdr_pred_oof",
+    }
+    normalized = torch.tensor(
+        (predicted_cdr - scaler["mean"]) / scaler["scale"], dtype=torch.float32
+    )[:, None]
     x = head_inputs(features, normalized, mode).to(config["device"])
     y = torch.tensor(frame.label.to_numpy(), dtype=torch.float32, device=config["device"])[:, None]
     train_indices, val_indices, cal_indices = [np.flatnonzero(mask) for mask in [train, val, cal]]
     head = make_head(x.shape[1], mode).to(config["device"])
-    loader = DataLoader(TensorDataset(x[train_indices], y[train_indices]), batch_size=config["batch_size"],
-                        shuffle=True, generator=torch.Generator().manual_seed(seed))
+    loader = DataLoader(
+        TensorDataset(x[train_indices], y[train_indices]),
+        batch_size=config["batch_size"],
+        shuffle=True,
+        generator=torch.Generator().manual_seed(seed),
+    )
     target = frame.loc[train, "label"].value_counts()
-    loss_fn = nn.BCEWithLogitsLoss(pos_weight=torch.tensor([target[0] / target[1]], dtype=torch.float32, device=config["device"]))
-    optimizer = torch.optim.AdamW(head.parameters(), lr=config["head_lr"], weight_decay=config["weight_decay"])
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=config["head_epochs"], eta_min=1e-6)
+    loss_fn = nn.BCEWithLogitsLoss(
+        pos_weight=torch.tensor(
+            [target[0] / target[1]], dtype=torch.float32, device=config["device"]
+        )
+    )
+    optimizer = torch.optim.AdamW(
+        head.parameters(), lr=config["head_lr"], weight_decay=config["weight_decay"]
+    )
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=config["head_epochs"], eta_min=1e-6
+    )
     best_score, best_loss, history = -float("inf"), float("inf"), []
     for epoch in range(1, config["head_epochs"] + 1):
         head.train()
@@ -280,7 +382,10 @@ def fit_fusion(frame, features, cdr, config, seed, mode="global_cdr"):
         history.append({"epoch": epoch, "val_auc": float(score), "val_loss": val_loss})
         if score > best_score or (score == best_score and val_loss < best_loss):
             best_score, best_loss, best_epoch, weights = score, val_loss, epoch, cpu_state(head)
-        print(f"head seed={seed} epoch={epoch}/{config['head_epochs']} val_auc={score:.5f}", flush=True)
+        print(
+            f"head seed={seed} epoch={epoch}/{config['head_epochs']} val_auc={score:.5f}",
+            flush=True,
+        )
     head.load_state_dict(weights)
     head.eval()
     with torch.inference_mode():
@@ -295,17 +400,28 @@ def fit_fusion(frame, features, cdr, config, seed, mode="global_cdr"):
     predictions["prob_calibrated"] = calibrated_probability(logits, calibrator)
     predictions["threshold_applied"] = threshold
     predictions["prediction_binary"] = (predictions.prob_raw >= threshold).astype(int)
-    evidence = {"seed": seed, "feature_mode": mode, "selected_epoch": best_epoch, "history": history,
-                "train": partition_record(frame[train]), "selection": partition_record(frame[val]),
-                "calibration": partition_record(frame[cal]), "config": config}
+    evidence = {
+        "seed": seed,
+        "feature_mode": mode,
+        "selected_epoch": best_epoch,
+        "history": history,
+        "train": partition_record(frame[train]),
+        "selection": partition_record(frame[val]),
+        "calibration": partition_record(frame[cal]),
+        "config": config,
+    }
     return head, scaler, calibrator, threshold, predictions, evidence
 
 
 def metrics(frame):
     tn, fp, fn, tp = confusion_matrix(frame.label, frame.prediction_binary, labels=[0, 1]).ravel()
-    return {"n": len(frame), "auc": float(roc_auc_score(frame.label, frame.prob_raw)),
-            "brier_calibrated": float(brier_score_loss(frame.label, frame.prob_calibrated)),
-            "sensitivity": float(tp / (tp + fn)), "specificity": float(tn / (tn + fp))}
+    return {
+        "n": len(frame),
+        "auc": float(roc_auc_score(frame.label, frame.prob_raw)),
+        "brier_calibrated": float(brier_score_loss(frame.label, frame.prob_calibrated)),
+        "sensitivity": float(tp / (tp + fn)),
+        "specificity": float(tn / (tn + fp)),
+    }
 
 
 def run_seed(frame, plans, config, output_dir, seed, provenance):
@@ -315,10 +431,24 @@ def run_seed(frame, plans, config, output_dir, seed, provenance):
     train, val = frame[frame.role == "train"], frame[frame.role == "val"]
     oof = train_nested_oof(train, plans, config, output_dir / "oof", seed)
     print("Selecting final segmenter and global backbone on source validation", flush=True)
-    segmenter, seg_info = fit_image_model(lambda: MobileNetV3UNet(pretrained=config["pretrained"]),
-        "segmenter", train, val, config, seed, config["segmenter_epochs"])
-    global_model, global_info = fit_image_model(lambda: MobileNetV3Classifier(pretrained=config["pretrained"]),
-        "global", train, val, config, seed, config["global_epochs"])
+    segmenter, seg_info = fit_image_model(
+        lambda: MobileNetV3UNet(pretrained=config["pretrained"]),
+        "segmenter",
+        train,
+        val,
+        config,
+        seed,
+        config["segmenter_epochs"],
+    )
+    global_model, global_info = fit_image_model(
+        lambda: MobileNetV3Classifier(pretrained=config["pretrained"]),
+        "global",
+        train,
+        val,
+        config,
+        seed,
+        config["global_epochs"],
+    )
     seg_path, global_path = output_dir / "segmenter.pt", output_dir / "global.pt"
     save_checkpoint(seg_path, segmenter, seg_info)
     save_checkpoint(global_path, global_model, global_info)
@@ -328,23 +458,50 @@ def run_seed(frame, plans, config, output_dir, seed, provenance):
     cdr.to_csv(output_dir / "cdr_predictions.csv", index=False)
     cache = extract_features(global_model, frame, config, global_path)
     torch.save(cache, output_dir / "global_features.pt")
-    features = aligned_features(torch.load(output_dir / "global_features.pt", weights_only=True), frame, sha256_file(global_path))
-    head, scaler, calibrator, threshold, predictions, head_info = fit_fusion(frame, features, cdr, config, seed)
+    features = aligned_features(
+        torch.load(output_dir / "global_features.pt", weights_only=True),
+        frame,
+        sha256_file(global_path),
+    )
+    head, scaler, calibrator, threshold, predictions, head_info = fit_fusion(
+        frame, features, cdr, config, seed
+    )
     save_checkpoint(output_dir / "head.pt", head, head_info)
     roles = {role: partition_record(part) for role, part in frame.groupby("role")}
-    metadata = {"seed": seed, "roles": roles, "config": config, "provenance": provenance,
-                "oof_fold_plan": plans,
-                "oof_checkpoints": [{"fold": plan["fold"],
-                    "selection_sha256": sha256_file(output_dir / "oof" / f"fold_{plan['fold']}" / "selection.pt"),
-                    "refit_sha256": sha256_file(output_dir / "oof" / f"fold_{plan['fold']}" / "refit.pt")}
-                    for plan in plans],
-                "oof_epoch_selection": "inner_validation_then_outer_train_refit",
-                "calibration": "patient_holdout_excluded_from_all_training_and_selection",
-                "training_complete": True,
-                "component_checkpoints": {name: {"file": path.name, "sha256": sha256_file(path)}
-                    for name, path in [("global", global_path), ("segmenter", seg_path), ("head", output_dir / "head.pt")]}}
+    metadata = {
+        "seed": seed,
+        "roles": roles,
+        "config": config,
+        "provenance": provenance,
+        "oof_fold_plan": plans,
+        "oof_checkpoints": [
+            {
+                "fold": plan["fold"],
+                "selection_sha256": sha256_file(
+                    output_dir / "oof" / f"fold_{plan['fold']}" / "selection.pt"
+                ),
+                "refit_sha256": sha256_file(
+                    output_dir / "oof" / f"fold_{plan['fold']}" / "refit.pt"
+                ),
+            }
+            for plan in plans
+        ],
+        "oof_epoch_selection": "inner_validation_then_outer_train_refit",
+        "calibration": "patient_holdout_excluded_from_all_training_and_selection",
+        "training_complete": True,
+        "component_checkpoints": {
+            name: {"file": path.name, "sha256": sha256_file(path)}
+            for name, path in [
+                ("global", global_path),
+                ("segmenter", seg_path),
+                ("head", output_dir / "head.pt"),
+            ]
+        },
+    }
     bundle_path = output_dir / "bundle.pt"
-    payload = save_bundle(bundle_path, global_model, segmenter, head, scaler, calibrator, threshold, metadata)
+    payload = save_bundle(
+        bundle_path, global_model, segmenter, head, scaler, calibrator, threshold, metadata
+    )
     reloaded = ClinicalBundle.load(bundle_path, config["device"])
     before = ClinicalBundle(payload, config["device"])
     with Image.open(val.iloc[0].path) as image:
@@ -352,9 +509,15 @@ def run_seed(frame, plans, config, output_dir, seed, provenance):
     expected, actual = before.predict_rgb(rgb), reloaded.predict_rgb(rgb)
     np.testing.assert_allclose(list(expected.values()), list(actual.values()), atol=1e-6, rtol=1e-6)
     predictions.to_csv(output_dir / "predictions.csv", index=False)
-    summary = {"seed": seed, "bundle_sha256": sha256_file(bundle_path), "reload_check_passed": True,
-               "metrics": {role: metrics(part) for role, part in predictions.groupby("role") if role != "train"},
-               "calibration_note": "Calibration-role metrics are fitted-sample diagnostics, not independent validation."}
+    summary = {
+        "seed": seed,
+        "bundle_sha256": sha256_file(bundle_path),
+        "reload_check_passed": True,
+        "metrics": {
+            role: metrics(part) for role, part in predictions.groupby("role") if role != "train"
+        },
+        "calibration_note": "Calibration-role metrics are fitted-sample diagnostics, not independent validation.",
+    }
     write_json(output_dir / "summary.json", summary)
     return summary
 
@@ -368,7 +531,14 @@ def prepare_run(args):
         config["device"] = "cuda" if torch.cuda.is_available() else "cpu"
     if config["device"].startswith("cuda") and not torch.cuda.is_available():
         raise ValueError("CUDA requested but unavailable")
-    if min(config[k] for k in ["segmenter_epochs", "global_epochs", "head_epochs", "batch_size", "threads"]) < 1 or config["workers"] < 0:
+    if (
+        min(
+            config[k]
+            for k in ["segmenter_epochs", "global_epochs", "head_epochs", "batch_size", "threads"]
+        )
+        < 1
+        or config["workers"] < 0
+    ):
         raise ValueError("Epochs, batch size and threads must be positive; workers nonnegative")
     if len(set(config["seeds"])) != len(config["seeds"]):
         raise ValueError("Duplicate training seeds")
@@ -382,7 +552,9 @@ def prepare_run(args):
             raise ValueError(f"Frozen split metadata mismatch: {key}")
     frame["sha256"] = canonical.sha256.to_numpy()
     frame = assign_roles(frame, args.split_seed, args.calibration_folds)
-    plans = nested_fold_plan(frame[frame.role == "train"], args.outer_folds, args.inner_folds, args.split_seed)
+    plans = nested_fold_plan(
+        frame[frame.role == "train"], args.outer_folds, args.inner_folds, args.split_seed
+    )
     mask_fingerprints = {}
     for row in frame.itertuples(index=False):
         if sha256_file(row.path) != row.sha256:
@@ -390,28 +562,57 @@ def prepare_run(args):
         for structure in ["disc", "cup"]:
             path = args.mask_dir / f"{row.image_id}_{structure}_consensus.png"
             mask_fingerprints[str(path)] = sha256_file(path)
-    provenance = {"manifest_sha256": sha256_file(args.manifest),
-                  "split_manifest_sha256": sha256_file(args.split_manifest),
-                  "mask_sha256": mask_fingerprints,
-                  "source_sha256": {p: sha256_file(p) for p in ["src/clinical_protocol.py", "src/clinical_training.py",
-                      "src/models/mobilenetv3.py", "src/models/segmenter.py", "src/train_segmenter.py"]}}
+    provenance = {
+        "manifest_sha256": sha256_file(args.manifest),
+        "split_manifest_sha256": sha256_file(args.split_manifest),
+        "mask_sha256": mask_fingerprints,
+        "source_sha256": {
+            p: sha256_file(p)
+            for p in [
+                "src/clinical_protocol.py",
+                "src/clinical_training.py",
+                "src/models/mobilenetv3.py",
+                "src/models/segmenter.py",
+                "src/train_segmenter.py",
+            ]
+        },
+    }
     output = args.output_dir
     if output.exists() and any(output.iterdir()):
-        raise FileExistsError(f"Output directory is not empty: {output}; choose a new run directory")
+        raise FileExistsError(
+            f"Output directory is not empty: {output}; choose a new run directory"
+        )
     output.mkdir(parents=True, exist_ok=True)
     frame.to_csv(output / "roles.csv", index=False)
     write_json(output / "fold_plan.json", plans)
-    write_json(output / "protocol.json", {"config": config, "preprocessing": PREPROCESS,
-        "provenance": provenance, "environment": environment_info(),
-        "roles": {role: {**partition_record(part), "images": len(part), "positive_images": int(part.label.sum())}
-                  for role, part in frame.groupby("role")}})
+    write_json(
+        output / "protocol.json",
+        {
+            "config": config,
+            "preprocessing": PREPROCESS,
+            "provenance": provenance,
+            "environment": environment_info(),
+            "roles": {
+                role: {
+                    **partition_record(part),
+                    "images": len(part),
+                    "positive_images": int(part.label.sum()),
+                }
+                for role, part in frame.groupby("role")
+            },
+        },
+    )
     return frame, plans, config, provenance
 
 
 def parser():
     result = argparse.ArgumentParser(description=__doc__)
-    result.add_argument("--manifest", type=Path, default=Path("data/manifests/papila_morphology.csv"))
-    result.add_argument("--split-manifest", type=Path, default=Path("data/manifests/papila_manifest.csv"))
+    result.add_argument(
+        "--manifest", type=Path, default=Path("data/manifests/papila_morphology.csv")
+    )
+    result.add_argument(
+        "--split-manifest", type=Path, default=Path("data/manifests/papila_manifest.csv")
+    )
     result.add_argument("--mask-dir", type=Path, default=Path("data/cache/masks_256"))
     result.add_argument("--output-dir", type=Path, required=True)
     result.add_argument("--plan-only", action="store_true")
@@ -440,9 +641,21 @@ def main():
     torch.set_num_threads(args.threads)
     seed_run(args.split_seed)
     frame, plans, config, provenance = prepare_run(args)
-    print(frame.groupby("role").agg(images=("image_id", "size"), patients=("patient_id", "nunique"), positives=("label", "sum")).to_string(), flush=True)
+    print(
+        frame.groupby("role")
+        .agg(
+            images=("image_id", "size"),
+            patients=("patient_id", "nunique"),
+            positives=("label", "sum"),
+        )
+        .to_string(),
+        flush=True,
+    )
     if args.plan_only:
         print(f"Validated protocol saved to {args.output_dir}; no models trained.", flush=True)
         return
-    runs = [run_seed(frame, plans, config, args.output_dir / f"seed_{seed}", seed, provenance) for seed in args.seeds]
+    runs = [
+        run_seed(frame, plans, config, args.output_dir / f"seed_{seed}", seed, provenance)
+        for seed in args.seeds
+    ]
     write_json(args.output_dir / "runs.json", runs)

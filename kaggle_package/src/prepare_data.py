@@ -6,12 +6,9 @@ import hashlib
 import posixpath
 import re
 import zipfile
-from collections import defaultdict
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from xml.etree import ElementTree as ET
-from PIL import Image
-
 
 REPO_ROOT = Path(__file__).absolute().parents[1]
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp"}
@@ -130,7 +127,9 @@ def _drishti_records(data_root):
                     # The public package has one image per case but no separate
                     # patient table. Do not present a filename-derived value as
                     # verified patient metadata.
-                    records.append(_record(image, data_root, "DRISHTI-GS", label, None, source_label))
+                    records.append(
+                        _record(image, data_root, "DRISHTI-GS", label, None, source_label)
+                    )
     BUILD_DIAGNOSTICS["DRISHTI_GS"] = {
         "raw_labels": dict(raw_labels),
         "patient_metadata": "not supplied; one image per case is assumed by dataset design",
@@ -187,10 +186,16 @@ def _papila_records(data_root):
                 missing_images += 1
                 continue
             patient = f"RET{int(digits.group()):03d}"
-            records.append(_record(
-                image, data_root, "PAPILA", diagnosis, patient,
-                "glaucoma" if diagnosis == 1 else "healthy",
-            ))
+            records.append(
+                _record(
+                    image,
+                    data_root,
+                    "PAPILA",
+                    diagnosis,
+                    patient,
+                    "glaucoma" if diagnosis == 1 else "healthy",
+                )
+            )
 
     if excluded_suspects:
         print(f"PAPILA: excluded {excluded_suspects} suspect eye labels (class 2).")
@@ -207,8 +212,12 @@ def _papila_records(data_root):
 def _table_header(rows):
     for index, row in enumerate(rows[:5]):
         headers = {col: value.strip().casefold() for col, value in row.items() if value.strip()}
-        image_col = next((col for col, name in headers.items() if name.replace(" ", "") == "imgname"), None)
-        label_col = next((col for col, name in headers.items() if "glaucoma" in name and "label" in name), None)
+        image_col = next(
+            (col for col, name in headers.items() if name.replace(" ", "") == "imgname"), None
+        )
+        label_col = next(
+            (col for col, name in headers.items() if "glaucoma" in name and "label" in name), None
+        )
         if image_col is not None and label_col is not None:
             return index, image_col, label_col
     return None
@@ -216,11 +225,16 @@ def _table_header(rows):
 
 def _refuge_records(data_root):
     refuge_dir = next(
-        (path for path in data_root.iterdir() if path.is_dir() and path.name.casefold() == "refuge"),
+        (
+            path
+            for path in data_root.iterdir()
+            if path.is_dir() and path.name.casefold() == "refuge"
+        ),
         data_root / "REFUGE",
     )
     training_dirs = [
-        path for path in refuge_dir.rglob("Training400")
+        path
+        for path in refuge_dir.rglob("Training400")
         if "__MACOSX" not in path.parts and (path.parent / "Test400").is_dir()
     ]
     if not training_dirs:
@@ -238,18 +252,40 @@ def _refuge_records(data_root):
         else:
             continue
         for image in sorted(class_dir.rglob("*")):
-            if image.is_file() and image.suffix.lower() in IMAGE_EXTENSIONS and "__MACOSX" not in image.parts:
-                records.append(_record(image, data_root, "REFUGE", label, None,
-                                        "glaucoma" if label else "non-glaucoma"))
+            if (
+                image.is_file()
+                and image.suffix.lower() in IMAGE_EXTENSIONS
+                and "__MACOSX" not in image.parts
+            ):
+                records.append(
+                    _record(
+                        image,
+                        data_root,
+                        "REFUGE",
+                        label,
+                        None,
+                        "glaucoma" if label else "non-glaucoma",
+                    )
+                )
                 training_counts[label] += 1
 
-    val_dirs = [p for p in base.rglob("REFUGE-Validation400") if p.is_dir() and "__MACOSX" not in p.parts]
+    val_dirs = [
+        p for p in base.rglob("REFUGE-Validation400") if p.is_dir() and "__MACOSX" not in p.parts
+    ]
     val_images = {}
     for directory in val_dirs:
         for image in directory.rglob("*"):
-            if image.is_file() and image.suffix.lower() in IMAGE_EXTENSIONS and "__MACOSX" not in image.parts:
+            if (
+                image.is_file()
+                and image.suffix.lower() in IMAGE_EXTENSIONS
+                and "__MACOSX" not in image.parts
+            ):
                 val_images.setdefault(image.name, image)
-    test_images = {p.name: p for p in (base / "Test400").glob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS}
+    test_images = {
+        p.name: p
+        for p in (base / "Test400").glob("*")
+        if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+    }
 
     added_names = set()
     missing_labeled_images = []
@@ -262,16 +298,26 @@ def _refuge_records(data_root):
         if header is None:
             continue
         header_row, image_col, label_col = header
-        for row in rows[header_row + 1:]:
+        for row in rows[header_row + 1 :]:
             name = row.get(image_col, "").strip()
             raw_label = row.get(label_col, "").strip()
             if not name or raw_label not in {"0", "1"} or name in added_names:
                 continue
-            images = test_images if name.startswith("T") else val_images if name.startswith("V") else {}
+            images = (
+                test_images if name.startswith("T") else val_images if name.startswith("V") else {}
+            )
             image = images.get(name)
             if image is not None:
-                records.append(_record(image, data_root, "REFUGE", int(raw_label), None,
-                                       "glaucoma" if int(raw_label) else "non-glaucoma"))
+                records.append(
+                    _record(
+                        image,
+                        data_root,
+                        "REFUGE",
+                        int(raw_label),
+                        None,
+                        "glaucoma" if int(raw_label) else "non-glaucoma",
+                    )
+                )
                 val_test_counts[int(raw_label)] += 1
                 added_names.add(name)
             else:
@@ -296,9 +342,16 @@ def _gamma_records(data_root):
         raise FileNotFoundError("GAMMA needs its training GT workbook and multi-modality_images/.")
 
     rows = _xlsx_rows(workbook)
-    header = next((row for row in rows if {"data", "non", "early", "mid_advanced"}.issubset(
-        {value.strip().casefold() for value in row.values()}
-    )), None)
+    header = next(
+        (
+            row
+            for row in rows
+            if {"data", "non", "early", "mid_advanced"}.issubset(
+                {value.strip().casefold() for value in row.values()}
+            )
+        ),
+        None,
+    )
     if header is None:
         raise ValueError(f"GAMMA label columns were not found in {workbook}.")
     column_names = {column: value.strip().casefold() for column, value in header.items()}
@@ -307,11 +360,13 @@ def _gamma_records(data_root):
     records = []
     raw_grades = Counter()
     missing_images = []
-    for row in rows[rows.index(header) + 1:]:
+    for row in rows[rows.index(header) + 1 :]:
         case_id = row.get(columns["data"], "").strip()
         if not case_id:
             continue
-        values = {name: row.get(columns[name], "").strip() for name in ("non", "early", "mid_advanced")}
+        values = {
+            name: row.get(columns[name], "").strip() for name in ("non", "early", "mid_advanced")
+        }
         active = [name for name, value in values.items() if value == "1"]
         if len(active) != 1 or any(value not in {"0", "1"} for value in values.values()):
             raise ValueError(f"Invalid one-hot GAMMA label for case {case_id}: {values}")
@@ -346,18 +401,25 @@ def _audit_refuge2(data_root, records):
     refuge2 = data_root / "REFUGE2"
     if not refuge2.is_dir():
         print("REFUGE2: directory not found; skipped.")
-        BUILD_DIAGNOSTICS["REFUGE2"] = {"image_count": 0, "exact_refuge_duplicates": 0,
-                                        "label_tables": [], "usable": False}
+        BUILD_DIAGNOSTICS["REFUGE2"] = {
+            "image_count": 0,
+            "exact_refuge_duplicates": 0,
+            "label_tables": [],
+            "usable": False,
+        }
         return
     labeled_hashes = {
-        _sha256(data_root / row["image_path"])
-        for row in records if row["domain"] == "REFUGE"
+        _sha256(data_root / row["image_path"]) for row in records if row["domain"] == "REFUGE"
     }
     duplicates = 0
     image_paths = []
     duplicate_paths = []
     for image in sorted(refuge2.rglob("images/*")):
-        if not image.is_file() or image.suffix.lower() not in IMAGE_EXTENSIONS or "__MACOSX" in image.parts:
+        if (
+            not image.is_file()
+            or image.suffix.lower() not in IMAGE_EXTENSIONS
+            or "__MACOSX" in image.parts
+        ):
             continue
         image_paths.append(image)
         if _sha256(image) in labeled_hashes:
@@ -366,8 +428,10 @@ def _audit_refuge2(data_root, records):
     label_tables = [
         path.relative_to(data_root).as_posix()
         for path in refuge2.rglob("*")
-        if path.is_file() and path.suffix.casefold() in {".csv", ".xlsx", ".xls"}
-        and "images" not in path.parts and "mask" not in path.parts
+        if path.is_file()
+        and path.suffix.casefold() in {".csv", ".xlsx", ".xls"}
+        and "images" not in path.parts
+        and "mask" not in path.parts
     ]
     BUILD_DIAGNOSTICS["REFUGE2"] = {
         "image_count": len(image_paths),
@@ -425,26 +489,35 @@ def _deduplicate(records, data_root):
         for patient_id in patient_ids[1:]:
             union(patient_ids[0], patient_id)
         if len(patient_ids) > 1:
-            duplicate_patient_links.append({
-                "domain": domain,
-                "sha256": digest,
-                "patient_ids": patient_ids,
-            })
+            duplicate_patient_links.append(
+                {
+                    "domain": domain,
+                    "sha256": digest,
+                    "patient_ids": patient_ids,
+                }
+            )
         kept.append(rows[0])
         if len(rows) > 1:
-            duplicates.extend({
-                "domain": domain,
-                "sha256": digest,
-                "kept_image_path": rows[0]["image_path"],
-                "removed_image_path": duplicate["image_path"],
-            } for duplicate in rows[1:])
+            duplicates.extend(
+                {
+                    "domain": domain,
+                    "sha256": digest,
+                    "kept_image_path": rows[0]["image_path"],
+                    "removed_image_path": duplicate["image_path"],
+                }
+                for duplicate in rows[1:]
+            )
 
     digest_domains = defaultdict(set)
     for row in kept:
         digest_domains[row["sha256"]].add(row["domain"])
-    collisions = {digest: sorted(domains) for digest, domains in digest_domains.items() if len(domains) > 1}
+    collisions = {
+        digest: sorted(domains) for digest, domains in digest_domains.items() if len(domains) > 1
+    }
     if collisions:
-        raise ValueError(f"Byte-identical images occur across datasets: {list(collisions.items())[:10]}")
+        raise ValueError(
+            f"Byte-identical images occur across datasets: {list(collisions.items())[:10]}"
+        )
     BUILD_DIAGNOSTICS["duplicates_removed"] = duplicates
     BUILD_DIAGNOSTICS["duplicate_patient_links"] = duplicate_patient_links
     for row in kept:
@@ -480,7 +553,9 @@ def build_manifest(data_root):
 
 def main():
     parser = argparse.ArgumentParser(description="Prepare a label-verified GONet MSD manifest.")
-    parser.add_argument("--data-root", default="data", help="Directory containing the dataset folders.")
+    parser.add_argument(
+        "--data-root", default="data", help="Directory containing the dataset folders."
+    )
     parser.add_argument("--output", default="data/manifests/all_public.csv")
     args = parser.parse_args()
     data_root = Path(args.data_root)
@@ -495,8 +570,15 @@ def main():
     with output.open("w", newline="", encoding="utf-8") as target:
         writer = csv.DictWriter(
             target,
-            fieldnames=("image_path", "domain", "label", "patient_id", "split_group",
-                        "source_label", "sha256"),
+            fieldnames=(
+                "image_path",
+                "domain",
+                "label",
+                "patient_id",
+                "split_group",
+                "source_label",
+                "sha256",
+            ),
         )
         writer.writeheader()
         writer.writerows(records)

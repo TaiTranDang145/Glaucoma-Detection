@@ -9,27 +9,26 @@ Handles:
 - Augmentation pipeline via Albumentations
 """
 
-import os
 import random
+from pathlib import Path
+from typing import Dict, Optional, Tuple
+
+import albumentations as A
+import cv2
 import numpy as np
 import pandas as pd
-from PIL import Image
-from pathlib import Path
-from typing import Tuple, Optional, Dict, List
-
 import torch
-import cv2
-from torch.utils.data import Dataset, DataLoader, WeightedRandomSampler
-import albumentations as A
 from albumentations.pytorch import ToTensorV2
+from PIL import Image
 from sklearn.model_selection import GroupShuffleSplit
-
+from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 
 # ── Label mapping ─────────────────────────────────────────────────────────────
 LABEL_MAP = {"GON+": 1, "GON-": 0}
 
 
 # ── Augmentation pipelines ────────────────────────────────────────────────────
+
 
 def get_transforms(split: str, image_size: int = 300) -> A.Compose:
     """
@@ -43,32 +42,34 @@ def get_transforms(split: str, image_size: int = 300) -> A.Compose:
         A.Compose: Augmentation pipeline.
     """
     mean = (0.485, 0.456, 0.406)
-    std  = (0.229, 0.224, 0.225)
+    std = (0.229, 0.224, 0.225)
 
     if split == "train":
-        return A.Compose([
-            A.Resize(image_size, image_size),
-            A.HorizontalFlip(p=0.5),
-            A.VerticalFlip(p=0.3),
-            A.Rotate(limit=15, p=0.5),
-            A.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.1, p=0.5),
-            A.GaussianBlur(blur_limit=(3, 5), p=0.2),
-            A.CoarseDropout(
-                max_holes=4, max_height=20, max_width=20,
-                p=0.1
-            ),
-            A.Normalize(mean=mean, std=std),
-            ToTensorV2(),
-        ])
+        return A.Compose(
+            [
+                A.Resize(image_size, image_size),
+                A.HorizontalFlip(p=0.5),
+                A.VerticalFlip(p=0.3),
+                A.Rotate(limit=15, p=0.5),
+                A.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.1, p=0.5),
+                A.GaussianBlur(blur_limit=(3, 5), p=0.2),
+                A.CoarseDropout(max_holes=4, max_height=20, max_width=20, p=0.1),
+                A.Normalize(mean=mean, std=std),
+                ToTensorV2(),
+            ]
+        )
     else:  # val / test
-        return A.Compose([
-            A.Resize(image_size, image_size),
-            A.Normalize(mean=mean, std=std),
-            ToTensorV2(),
-        ])
+        return A.Compose(
+            [
+                A.Resize(image_size, image_size),
+                A.Normalize(mean=mean, std=std),
+                ToTensorV2(),
+            ]
+        )
 
 
 # ── Dataset ───────────────────────────────────────────────────────────────────
+
 
 class GlaucomaDataset(Dataset):
     """
@@ -109,6 +110,7 @@ class GlaucomaDataset(Dataset):
 
 # ── Data splitting ────────────────────────────────────────────────────────────
 
+
 def patient_level_split(
     df: pd.DataFrame,
     val_size: float = 0.15,
@@ -134,24 +136,21 @@ def patient_level_split(
     trainval_idx, test_idx = next(gss_test.split(df, groups=patients))
 
     df_trainval = df.iloc[trainval_idx].reset_index(drop=True)
-    df_test     = df.iloc[test_idx].reset_index(drop=True)
+    df_test = df.iloc[test_idx].reset_index(drop=True)
 
     # Second split: separate val from train
     adjusted_val = val_size / (1 - test_size)
-    gss_val = GroupShuffleSplit(
-        n_splits=1, test_size=adjusted_val, random_state=seed
-    )
-    train_idx, val_idx = next(
-        gss_val.split(df_trainval, groups=df_trainval["Patient"].values)
-    )
+    gss_val = GroupShuffleSplit(n_splits=1, test_size=adjusted_val, random_state=seed)
+    train_idx, val_idx = next(gss_val.split(df_trainval, groups=df_trainval["Patient"].values))
 
     df_train = df_trainval.iloc[train_idx].reset_index(drop=True)
-    df_val   = df_trainval.iloc[val_idx].reset_index(drop=True)
+    df_val = df_trainval.iloc[val_idx].reset_index(drop=True)
 
     return df_train, df_val, df_test
 
 
 # ── WeightedRandomSampler ─────────────────────────────────────────────────────
+
 
 def make_weighted_sampler(df: pd.DataFrame) -> WeightedRandomSampler:
     """
@@ -176,7 +175,7 @@ def make_weighted_sampler(df: pd.DataFrame) -> WeightedRandomSampler:
     # Optionally boost weights by quality score (higher quality → higher weight)
     if "Quality Score" in df.columns:
         quality = df["Quality Score"].fillna(5).values
-        quality_norm = quality / quality.max()          # normalize to [0, 1]
+        quality_norm = quality / quality.max()  # normalize to [0, 1]
         sample_weights = sample_weights * quality_norm
 
     sample_weights = torch.tensor(sample_weights, dtype=torch.float)
@@ -188,6 +187,7 @@ def make_weighted_sampler(df: pd.DataFrame) -> WeightedRandomSampler:
 
 
 # ── DataLoaders factory ───────────────────────────────────────────────────────
+
 
 def build_dataloaders(
     labels_csv: str,
@@ -241,13 +241,13 @@ def build_dataloaders(
 
     # Transforms
     train_tf = get_transforms("train", image_size)
-    val_tf   = get_transforms("val",   image_size)
-    test_tf  = get_transforms("test",  image_size)
+    val_tf = get_transforms("val", image_size)
+    test_tf = get_transforms("test", image_size)
 
     # Datasets
     train_ds = GlaucomaDataset(df_train, images_dir, transform=train_tf)
-    val_ds   = GlaucomaDataset(df_val,   images_dir, transform=val_tf)
-    test_ds  = GlaucomaDataset(df_test,  images_dir, transform=test_tf)
+    val_ds = GlaucomaDataset(df_val, images_dir, transform=val_tf)
+    test_ds = GlaucomaDataset(df_test, images_dir, transform=test_tf)
 
     # Sampler
     sampler = make_weighted_sampler(df_train) if use_weighted_sampler else None
@@ -277,23 +277,42 @@ def build_dataloaders(
     )
 
     split_info = {
-        "train": {"total": len(df_train), "GON+": (df_train["Label"] == "GON+").sum(), "GON-": (df_train["Label"] == "GON-").sum()},
-        "val":   {"total": len(df_val),   "GON+": (df_val["Label"]   == "GON+").sum(), "GON-": (df_val["Label"]   == "GON-").sum()},
-        "test":  {"total": len(df_test),  "GON+": (df_test["Label"]  == "GON+").sum(), "GON-": (df_test["Label"]  == "GON-").sum()},
+        "train": {
+            "total": len(df_train),
+            "GON+": (df_train["Label"] == "GON+").sum(),
+            "GON-": (df_train["Label"] == "GON-").sum(),
+        },
+        "val": {
+            "total": len(df_val),
+            "GON+": (df_val["Label"] == "GON+").sum(),
+            "GON-": (df_val["Label"] == "GON-").sum(),
+        },
+        "test": {
+            "total": len(df_test),
+            "GON+": (df_test["Label"] == "GON+").sum(),
+            "GON-": (df_test["Label"] == "GON-").sum(),
+        },
     }
 
     print("\n[Dataset] Split Summary:")
-    print(f"  Train → {split_info['train']['total']} images "
-          f"(GON+: {split_info['train']['GON+']}, GON-: {split_info['train']['GON-']})")
-    print(f"  Val   → {split_info['val']['total']} images "
-          f"(GON+: {split_info['val']['GON+']}, GON-: {split_info['val']['GON-']})")
-    print(f"  Test  → {split_info['test']['total']} images "
-          f"(GON+: {split_info['test']['GON+']}, GON-: {split_info['test']['GON-']})\n")
+    print(
+        f"  Train → {split_info['train']['total']} images "
+        f"(GON+: {split_info['train']['GON+']}, GON-: {split_info['train']['GON-']})"
+    )
+    print(
+        f"  Val   → {split_info['val']['total']} images "
+        f"(GON+: {split_info['val']['GON+']}, GON-: {split_info['val']['GON-']})"
+    )
+    print(
+        f"  Test  → {split_info['test']['total']} images "
+        f"(GON+: {split_info['test']['GON+']}, GON-: {split_info['test']['GON-']})\n"
+    )
 
     return train_loader, val_loader, test_loader, split_info
 
 
 # ── Paper preprocessing and multi-source manifest ───────────────────────────
+
 
 def get_msd_transforms(split: str, image_size: int = 392) -> A.Compose:
     """GONet-style transforms; square black padding is applied by the dataset.
@@ -305,18 +324,26 @@ def get_msd_transforms(split: str, image_size: int = 392) -> A.Compose:
     mean, std = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
     transforms = [A.Resize(image_size, image_size, interpolation=cv2.INTER_LINEAR)]
     if split == "train":
-        transforms.extend([
-            A.HorizontalFlip(p=0.5),
-            A.VerticalFlip(p=0.5),
-            A.Affine(
-                scale=(0.9, 1.1), keep_ratio=True, rotate=(-15, 15),
-                interpolation=cv2.INTER_LINEAR, border_mode=cv2.BORDER_CONSTANT,
-                fit_output=False, p=0.5,
-            ),
-            A.RandomBrightnessContrast(
-                brightness_limit=0.2, contrast_limit=0.0, p=0.5,
-            ),
-        ])
+        transforms.extend(
+            [
+                A.HorizontalFlip(p=0.5),
+                A.VerticalFlip(p=0.5),
+                A.Affine(
+                    scale=(0.9, 1.1),
+                    keep_ratio=True,
+                    rotate=(-15, 15),
+                    interpolation=cv2.INTER_LINEAR,
+                    border_mode=cv2.BORDER_CONSTANT,
+                    fit_output=False,
+                    p=0.5,
+                ),
+                A.RandomBrightnessContrast(
+                    brightness_limit=0.2,
+                    contrast_limit=0.0,
+                    p=0.5,
+                ),
+            ]
+        )
     transforms.extend([A.Normalize(mean=mean, std=std), ToTensorV2()])
     return A.Compose(transforms)
 
@@ -365,7 +392,7 @@ def build_manifest_loader(
     generator.manual_seed(seed)
 
     def seed_worker(worker_id):
-        worker_seed = torch.initial_seed() % (2 ** 32)
+        worker_seed = torch.initial_seed() % (2**32)
         np.random.seed(worker_seed)
         random.seed(worker_seed)
 

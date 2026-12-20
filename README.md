@@ -11,7 +11,7 @@
 [![Python](https://img.shields.io/badge/Python-3.9%20%7C%203.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c.svg)](https://pytorch.org/)
 [![Status](https://img.shields.io/badge/Status-Protocol%20v2%20Implemented-blue.svg)](docs/clinical_protocol_v2.md)
-[![Test Suite](https://img.shields.io/badge/Tests-41%2F41%20Passing-brightgreen.svg)](#)
+[![Code quality](https://github.com/TaiTranDang145/Glaucoma-Detection/actions/workflows/ci.yml/badge.svg)](https://github.com/TaiTranDang145/Glaucoma-Detection/actions/workflows/ci.yml)
 [![Parameters](https://img.shields.io/badge/Model%20Size-2.78M%20Params%20(10.8%20MB)-orange.svg)](#)
 [![License](https://img.shields.io/badge/License-ODC--By%20%2F%20CC--BY--NC--ND-lightgrey.svg)](#license)
 
@@ -169,7 +169,9 @@ Glaucoma-Detection/
 │   ├── test_optic_disc_metrics.py       # Segmentation metric accuracy tests
 │   └── test_disc_baseline_*.py          # Inference, visualization & adapter tests
 │
-├── requirements.txt                     # Pinned runtime dependencies
+├── requirements.txt                     # Runtime dependency minimum versions
+├── requirements-dev.txt                 # Runtime dependencies and pinned code tooling
+├── pyproject.toml                       # Shared Ruff format and lint configuration
 ├── .gitignore                           # Standardized Git ignore rules
 └── README.md                            # Project documentation
 ```
@@ -199,6 +201,29 @@ pip install -r requirements.txt
 python -m unittest discover tests
 ```
 *The suite includes synthetic training and bundle-reload integration checks; runtime depends on hardware.*
+
+### 3. Development Checks
+
+Run these commands from the repository root, using the activated virtual environment:
+
+```bash
+python -m pip install -r requirements-dev.txt
+
+# Format source files and sort imports, including the standalone Kaggle package.
+python -m ruff check . --fix
+python -m ruff format .
+
+# Run the same checks as GitHub Actions.
+python -m ruff check .
+python -m ruff format --check .
+python -m unittest discover -s tests -v
+```
+
+Ruff checks `src/`, `tests/`, and `kaggle_package/src/` with a 100-character formatting
+target. Notebooks, generated results, and dataset manifests are outside the formatting
+scope. GitHub Actions runs lint, format validation, and the synthetic test suite on CPU
+for pushes and pull requests; no datasets, pretrained weights, or GPU are required.
+When editing shared modules, update the standalone copy in `kaggle_package/src/` too.
 
 ---
 

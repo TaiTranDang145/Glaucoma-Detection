@@ -10,15 +10,19 @@ from pathlib import Path
 
 from PIL import Image
 
-from prepare_data import build_manifest
-
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DOMAINS = ("HYRD", "PAPILA", "DRISHTI_GS")
 TARGET_DOMAIN = "REFUGE"
 MANIFEST_FIELDS = (
-    "image_path", "domain", "label", "patient_id", "split_group",
-    "source_label", "sha256", "source_split", "split",
+    "image_path",
+    "domain",
+    "label",
+    "patient_id",
+    "split_group",
+    "source_label",
+    "sha256",
+    "source_split",
+    "split",
 )
 
 
@@ -73,20 +77,23 @@ def deduplicate_exact_images(records):
             )
         kept.append(rows[0])
         if len(rows) > 1:
-            duplicate_groups.append({
-                "domain": domain,
-                "sha256": digest,
-                "kept_image_path": rows[0]["image_path"],
-                "removed_image_paths": [row["image_path"] for row in rows[1:]],
-                "label": rows[0]["label"],
-            })
+            duplicate_groups.append(
+                {
+                    "domain": domain,
+                    "sha256": digest,
+                    "kept_image_path": rows[0]["image_path"],
+                    "removed_image_paths": [row["image_path"] for row in rows[1:]],
+                    "label": rows[0]["label"],
+                }
+            )
 
     cross_domain = defaultdict(set)
     for row in kept:
         cross_domain[row["sha256"]].add(row["domain"])
     collisions = [
         {"sha256": digest, "domains": sorted(domains)}
-        for digest, domains in cross_domain.items() if len(domains) > 1
+        for digest, domains in cross_domain.items()
+        if len(domains) > 1
     ]
     if collisions:
         raise ValueError(f"Exact image duplicates occur across domains: {collisions[:10]}")
@@ -143,11 +150,14 @@ def grouped_validation_paths(rows, fraction, seed, candidates=12000):
         raise RuntimeError("Could not create a non-empty patient-level validation split")
     return {row["image_path"] for row in best_validation}, {
         "groups_total": len(groups),
-        "groups_validation": len({
-            str(row.get("split_group", "")).strip()
-            or str(row.get("patient_id", "")).strip() or row["image_path"]
-            for row in best_validation
-        }),
+        "groups_validation": len(
+            {
+                str(row.get("split_group", "")).strip()
+                or str(row.get("patient_id", "")).strip()
+                or row["image_path"]
+                for row in best_validation
+            }
+        ),
         "score": round(best_score, 6),
     }
 
@@ -161,14 +171,19 @@ def make_pilot_manifest(records, validation_fraction, seed):
             raise ValueError(f"No records found for source domain {domain}")
         if all(row.get("source_split") in {"train", "val"} for row in domain_rows):
             details = {
-                "groups_total": len({
-                    row.get("split_group") or row.get("patient_id") or row["image_path"]
-                    for row in domain_rows
-                }),
-                "groups_validation": len({
-                    row.get("split_group") or row.get("patient_id") or row["image_path"]
-                    for row in domain_rows if row["source_split"] == "val"
-                }),
+                "groups_total": len(
+                    {
+                        row.get("split_group") or row.get("patient_id") or row["image_path"]
+                        for row in domain_rows
+                    }
+                ),
+                "groups_validation": len(
+                    {
+                        row.get("split_group") or row.get("patient_id") or row["image_path"]
+                        for row in domain_rows
+                        if row["source_split"] == "val"
+                    }
+                ),
                 "score": None,
                 "split_source": "all_public.source_split",
             }
@@ -190,7 +205,9 @@ def make_pilot_manifest(records, validation_fraction, seed):
     for row in target_rows:
         row["split"] = "test"
 
-    return sorted(rows, key=lambda row: (row["domain"], row["split"], row["image_path"])), split_audit
+    return sorted(
+        rows, key=lambda row: (row["domain"], row["split"], row["image_path"])
+    ), split_audit
 
 
 def summarize(rows):
@@ -245,7 +262,9 @@ def audit_splits(rows):
     target_hashes = {row["sha256"] for row in target_rows}
     overlapping_hashes = source_hashes & target_hashes
     if overlapping_hashes:
-        problems.append(f"Exact image hashes shared by source and REFUGE: {len(overlapping_hashes)}")
+        problems.append(
+            f"Exact image hashes shared by source and REFUGE: {len(overlapping_hashes)}"
+        )
     return {
         "passed": not problems,
         "problems": problems,
@@ -284,10 +303,7 @@ def main():
 
     with source_manifest_path.open(newline="", encoding="utf-8") as source:
         source_rows = list(csv.DictReader(source))
-    selected = [
-        row for row in source_rows
-        if row["domain"] in (*SOURCE_DOMAINS, TARGET_DOMAIN)
-    ]
+    selected = [row for row in source_rows if row["domain"] in (*SOURCE_DOMAINS, TARGET_DOMAIN)]
     if not selected:
         raise ValueError(f"No pilot domains found in {source_manifest_path}")
 

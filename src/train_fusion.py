@@ -16,7 +16,6 @@ Strict methodological rigor:
 
 import argparse
 import json
-import os
 import random
 import sys
 from pathlib import Path
@@ -24,11 +23,11 @@ from typing import Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
+import torch
+import torch.nn as nn
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, confusion_matrix, roc_auc_score, roc_curve
 from sklearn.preprocessing import StandardScaler
-import torch
-import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
 # Add project root to path
@@ -36,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 
 # ── Reproducibility ──────────────────────────────────────────────────────────
+
 
 def seed_everything(seed: int = 42):
     random.seed(seed)
@@ -47,6 +47,7 @@ def seed_everything(seed: int = 42):
 
 
 # ── Fusion Head Architecture ─────────────────────────────────────────────────
+
 
 class FusionHead(nn.Module):
     """LayerNorm-stabilized classification head for multi-modal feature fusion."""
@@ -80,6 +81,7 @@ class FusionHead(nn.Module):
 
 
 # ── Bootstrap Confidence Interval Calculations ───────────────────────────────
+
 
 def compute_bootstrap_cis(
     df_eval: pd.DataFrame,
@@ -119,6 +121,7 @@ def compute_bootstrap_cis(
 
 # ── Main Fusion Pipeline ─────────────────────────────────────────────────────
 
+
 def train_and_evaluate_fusion(
     variant: str,
     df_manifest: pd.DataFrame,
@@ -129,9 +132,9 @@ def train_and_evaluate_fusion(
     device: torch.device,
 ) -> Dict:
     seed_everything(args.seed)
-    print(f"\n============================================================")
+    print("\n============================================================")
     print(f"EXPERIMENT {variant.upper()}: Training on GPU ({device})")
-    print(f"============================================================")
+    print("============================================================")
 
     # Construct input feature tensor based on variant
     if variant == "M4_global_local":
@@ -165,9 +168,13 @@ def train_and_evaluate_fusion(
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True)
 
     # Initialize Fusion Head on GPU
-    model = FusionHead(in_features=in_dim, hidden_dim=args.hidden_dim, dropout=args.dropout).to(device)
+    model = FusionHead(in_features=in_dim, hidden_dim=args.hidden_dim, dropout=args.dropout).to(
+        device
+    )
     params_info = model.count_parameters()
-    print(f"Fusion Head parameters: {params_info['total']:,} (Trainable: {params_info['trainable']:,})")
+    print(
+        f"Fusion Head parameters: {params_info['total']:,} (Trainable: {params_info['trainable']:,})"
+    )
 
     # Pos weight for class imbalance
     n_neg = (y_train == 0).sum().item()
@@ -177,7 +184,9 @@ def train_and_evaluate_fusion(
 
     # Optimizer & Scheduler
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=1e-6)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=args.epochs, eta_min=1e-6
+    )
 
     out_dir = Path(f"outputs/models/{variant}")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -214,37 +223,48 @@ def train_and_evaluate_fusion(
             v_auc = float(roc_auc_score(y_val.cpu().numpy(), v_probs))
 
         current_lr = scheduler.get_last_lr()[0]
-        history.append({
-            "epoch": epoch,
-            "train_loss": round(train_loss, 4),
-            "val_loss": round(v_loss, 4),
-            "val_auc": round(v_auc, 4),
-            "lr": current_lr,
-        })
+        history.append(
+            {
+                "epoch": epoch,
+                "train_loss": round(train_loss, 4),
+                "val_loss": round(v_loss, 4),
+                "val_auc": round(v_auc, 4),
+                "lr": current_lr,
+            }
+        )
 
-        is_best = (v_auc > best_val_auc) or (np.isclose(v_auc, best_val_auc) and v_loss < best_val_loss)
+        is_best = (v_auc > best_val_auc) or (
+            np.isclose(v_auc, best_val_auc) and v_loss < best_val_loss
+        )
         if is_best:
             best_val_auc = v_auc
             best_val_loss = v_loss
             best_epoch = epoch
-            torch.save({
-                "epoch": epoch,
-                "model_state_dict": model.state_dict(),
-                "val_auc": v_auc,
-                "val_loss": v_loss,
-                "variant": variant,
-                "in_features": in_dim,
-                "args": vars(args),
-            }, best_ckpt_path)
+            torch.save(
+                {
+                    "epoch": epoch,
+                    "model_state_dict": model.state_dict(),
+                    "val_auc": v_auc,
+                    "val_loss": v_loss,
+                    "variant": variant,
+                    "in_features": in_dim,
+                    "args": vars(args),
+                },
+                best_ckpt_path,
+            )
 
         if epoch % 10 == 0 or epoch == args.epochs or is_best:
             mark = " [*BEST*]" if is_best else ""
-            print(f"Epoch {epoch:02d}/{args.epochs:02d} | Train Loss: {train_loss:.4f} | Val Loss: {v_loss:.4f} | Val AUC: {v_auc:.4f}{mark}")
+            print(
+                f"Epoch {epoch:02d}/{args.epochs:02d} | Train Loss: {train_loss:.4f} | Val Loss: {v_loss:.4f} | Val AUC: {v_auc:.4f}{mark}"
+            )
 
     with open(out_dir / "history.json", "w") as f:
         json.dump(history, f, indent=2)
 
-    print(f"Training completed! Best checkpoint at epoch {best_epoch:02d} (Val AUC: {best_val_auc:.4f}, Val Loss: {best_val_loss:.4f})")
+    print(
+        f"Training completed! Best checkpoint at epoch {best_epoch:02d} (Val AUC: {best_val_auc:.4f}, Val Loss: {best_val_loss:.4f})"
+    )
 
     # ── Phase 2: Validation-Guided Threshold Optimization ────────────────────
     checkpoint = torch.load(best_ckpt_path, map_location=device, weights_only=False)
@@ -263,7 +283,9 @@ def train_and_evaluate_fusion(
     val_sens = float(tpr[best_j_idx])
     val_spec = float(1.0 - fpr[best_j_idx])
 
-    print(f"Optimal Threshold (Youden's J on Val): {optimal_thresh:.4f} (Sens: {val_sens:.4f}, Spec: {val_spec:.4f})")
+    print(
+        f"Optimal Threshold (Youden's J on Val): {optimal_thresh:.4f} (Sens: {val_sens:.4f}, Spec: {val_spec:.4f})"
+    )
 
     # ── Phase 3: Platt Scaling Calibration Fitting (on Train) ────────────────
     with torch.no_grad():
@@ -272,7 +294,9 @@ def train_and_evaluate_fusion(
 
     calibrator = LogisticRegression(solver="lbfgs")
     calibrator.fit(train_logits.reshape(-1, 1), train_y)
-    print(f"Platt Scaling fitted: slope={calibrator.coef_[0][0]:.4f}, intercept={calibrator.intercept_[0]:.4f}")
+    print(
+        f"Platt Scaling fitted: slope={calibrator.coef_[0][0]:.4f}, intercept={calibrator.intercept_[0]:.4f}"
+    )
 
     # ── Phase 4: Frozen Test Set Evaluation ──────────────────────────────────
     with torch.no_grad():
@@ -290,7 +314,9 @@ def train_and_evaluate_fusion(
     test_df["prediction_binary"] = (test_probs_raw >= optimal_thresh).astype(int)
 
     test_auc = float(roc_auc_score(test_y, test_probs_raw))
-    ci_eye, ci_cluster = compute_bootstrap_cis(test_df, score_col="prob_raw", n_iterations=2000, seed=args.seed)
+    ci_eye, ci_cluster = compute_bootstrap_cis(
+        test_df, score_col="prob_raw", n_iterations=2000, seed=args.seed
+    )
 
     tn, fp, fn, tp = confusion_matrix(test_y, test_df["prediction_binary"]).ravel()
     sens = float(tp / (tp + fn)) if (tp + fn) > 0 else 0.0
@@ -314,8 +340,15 @@ def train_and_evaluate_fusion(
     preds_out_path = Path(f"results/{variant}_test_predictions.csv")
     preds_out_path.parent.mkdir(parents=True, exist_ok=True)
     save_cols = [
-        "image_id", "patient_id", "eye", "label", "logit",
-        "prob_raw", "prob_calibrated", "prediction_binary", "threshold_applied"
+        "image_id",
+        "patient_id",
+        "eye",
+        "label",
+        "logit",
+        "prob_raw",
+        "prob_calibrated",
+        "prediction_binary",
+        "threshold_applied",
     ]
     test_df[save_cols].to_csv(preds_out_path, index=False)
     print(f"Saved test predictions to: {preds_out_path}")
@@ -382,10 +415,22 @@ def train_and_evaluate_fusion(
 
 def main():
     parser = argparse.ArgumentParser(description="Train Step 4 Fusion Models on GPU")
-    parser.add_argument("--manifest", default="data/manifests/papila_morphology.csv", help="Path to manifest CSV")
-    parser.add_argument("--global-features", default="data/features/papila_m2_global_features.pt", help="Path to M2 features")
-    parser.add_argument("--local-features", default="data/features/papila_m3_local_features.pt", help="Path to M3 features")
-    parser.add_argument("--hidden-dim", type=int, default=0, help="Hidden dim for fusion head (0 = linear probe)")
+    parser.add_argument(
+        "--manifest", default="data/manifests/papila_morphology.csv", help="Path to manifest CSV"
+    )
+    parser.add_argument(
+        "--global-features",
+        default="data/features/papila_m2_global_features.pt",
+        help="Path to M2 features",
+    )
+    parser.add_argument(
+        "--local-features",
+        default="data/features/papila_m3_local_features.pt",
+        help="Path to M3 features",
+    )
+    parser.add_argument(
+        "--hidden-dim", type=int, default=0, help="Hidden dim for fusion head (0 = linear probe)"
+    )
     parser.add_argument("--dropout", type=float, default=0.2, help="Dropout rate")
     parser.add_argument("--batch-size", type=int, default=16, help="Batch size")
     parser.add_argument("--epochs", type=int, default=40, help="Training epochs")
@@ -398,7 +443,9 @@ def main():
     seed_everything(args.seed)
 
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
-    print(f"Active compute device: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'})")
+    print(
+        f"Active compute device: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'})"
+    )
 
     # Load data
     df_manifest = pd.read_csv(args.manifest)
@@ -429,19 +476,25 @@ def main():
 
     summary_results = {}
     for var in variants:
-        res = train_and_evaluate_fusion(var, df_manifest, f_global, f_local, cdr_tensor, args, device)
+        res = train_and_evaluate_fusion(
+            var, df_manifest, f_global, f_local, cdr_tensor, args, device
+        )
         summary_results[var] = res
 
     print("\n" + "=" * 80)
     print("STEP 4 FUSION ABLATION SUMMARY (FROZEN TEST PARTITION)")
     print("=" * 80)
-    print(f"{'Model':<22} | {'AUC':<7} | {'Eye 95% CI':<18} | {'Clustered 95% CI':<18} | {'Sens':<6} | {'Spec':<6} | {'Acc':<6} | {'Brier':<6}")
+    print(
+        f"{'Model':<22} | {'AUC':<7} | {'Eye 95% CI':<18} | {'Clustered 95% CI':<18} | {'Sens':<6} | {'Spec':<6} | {'Acc':<6} | {'Brier':<6}"
+    )
     print("-" * 80)
     for var, res in summary_results.items():
         tr = res["test_results"]
         ci_e = f"[{tr['bootstrap_95ci_eye_level'][0]:.4f}, {tr['bootstrap_95ci_eye_level'][1]:.4f}]"
         ci_c = f"[{tr['bootstrap_95ci_patient_clustered'][0]:.4f}, {tr['bootstrap_95ci_patient_clustered'][1]:.4f}]"
-        print(f"{var:<22} | {tr['roc_auc']:<7.4f} | {ci_e:<18} | {ci_c:<18} | {tr['sensitivity']:<6.4f} | {tr['specificity']:<6.4f} | {tr['accuracy']:<6.4f} | {tr['brier_score_calibrated']:<6.4f}")
+        print(
+            f"{var:<22} | {tr['roc_auc']:<7.4f} | {ci_e:<18} | {ci_c:<18} | {tr['sensitivity']:<6.4f} | {tr['specificity']:<6.4f} | {tr['accuracy']:<6.4f} | {tr['brier_score_calibrated']:<6.4f}"
+        )
     print("=" * 80)
 
 

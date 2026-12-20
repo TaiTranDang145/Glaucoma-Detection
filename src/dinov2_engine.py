@@ -1,29 +1,24 @@
 """Shared, leakage-aware training and evaluation engine for DINOv2 SSD/MSD."""
 
 import argparse
-import copy
 import json
-import logging
 import math
-import os
 import platform
 import random
-import sys
 import time
 from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import torch
 import timm
+import torch
 from sklearn.metrics import brier_score_loss, roc_auc_score
 from sklearn.model_selection import GroupShuffleSplit
 
 from dataset import build_manifest_loader
 from models.gonet import DINO_MODEL
 from utils import get_logger, set_seed
-
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DOMAIN_ALIASES = {"HYDR": "HYRD", "DRISHTI-GS": "DRISHTI_GS"}
@@ -103,7 +98,9 @@ def split_source_domains(source_frame, source_domains, validation_fraction, seed
         if "split_group" in frame:
             group_overlap = set(train["split_group"]) & set(validation["split_group"])
             if group_overlap:
-                raise RuntimeError(f"Related-sample split-group leakage in {domain}: {sorted(group_overlap)[:5]}")
+                raise RuntimeError(
+                    f"Related-sample split-group leakage in {domain}: {sorted(group_overlap)[:5]}"
+                )
         training_parts.append(train)
         validation_parts.append(validation)
         audit[domain] = {
@@ -115,7 +112,9 @@ def split_source_domains(source_frame, source_domains, validation_fraction, seed
             "val_gon_plus": int((validation["label"] == 1).sum()),
             "train_patient_groups": len(train_groups),
             "val_patient_groups": len(val_groups),
-            "patient_id_available": bool(frame["patient_id"].fillna("").astype(str).str.strip().ne("").any()),
+            "patient_id_available": bool(
+                frame["patient_id"].fillna("").astype(str).str.strip().ne("").any()
+            ),
             "split_score": round(float(best_score), 6),
         }
     return (
@@ -136,16 +135,28 @@ def _prepared_source_split(source_frame, source_domains):
         splits = set(frame[split_column].astype(str))
         if not {"train", "val"}.issubset(splits) or not splits.issubset({"train", "val"}):
             return None
-        train = frame[frame[split_column] == "train"].drop(columns=[split_column]).reset_index(drop=True)
-        validation = frame[frame[split_column] == "val"].drop(columns=[split_column]).reset_index(drop=True)
+        train = (
+            frame[frame[split_column] == "train"]
+            .drop(columns=[split_column])
+            .reset_index(drop=True)
+        )
+        validation = (
+            frame[frame[split_column] == "val"].drop(columns=[split_column]).reset_index(drop=True)
+        )
         if train.empty or validation.empty:
             return None
-        known_train = set(train.loc[train["patient_id"].astype(str).str.strip().ne(""), "patient_id"])
-        known_val = set(validation.loc[validation["patient_id"].astype(str).str.strip().ne(""), "patient_id"])
+        known_train = set(
+            train.loc[train["patient_id"].astype(str).str.strip().ne(""), "patient_id"]
+        )
+        known_val = set(
+            validation.loc[validation["patient_id"].astype(str).str.strip().ne(""), "patient_id"]
+        )
         if known_train & known_val:
             raise RuntimeError(f"Patient leakage in prepared split for {domain}.")
         if "split_group" in frame and set(train["split_group"]) & set(validation["split_group"]):
-            raise RuntimeError(f"Related-sample split-group leakage in prepared split for {domain}.")
+            raise RuntimeError(
+                f"Related-sample split-group leakage in prepared split for {domain}."
+            )
         if "sha256" in frame and set(train["sha256"]) & set(validation["sha256"]):
             raise RuntimeError(f"Exact image-hash leakage in prepared split for {domain}.")
         training_parts.append(train)
@@ -163,7 +174,11 @@ def _prepared_source_split(source_frame, source_domains):
             "split_score": None,
             "split_source": "prepared_manifest",
         }
-    return pd.concat(training_parts, ignore_index=True), pd.concat(validation_parts, ignore_index=True), audit
+    return (
+        pd.concat(training_parts, ignore_index=True),
+        pd.concat(validation_parts, ignore_index=True),
+        audit,
+    )
 
 
 def _stratified_cap(frame, maximum, seed):
@@ -182,7 +197,7 @@ def _stratified_cap(frame, maximum, seed):
         remaining.extend(indices[take:].tolist())
     if len(selected_indices) < maximum and remaining:
         rng.shuffle(remaining)
-        selected_indices.extend(remaining[:maximum - len(selected_indices)].tolist())
+        selected_indices.extend(remaining[: maximum - len(selected_indices)].tolist())
     return frame.loc[selected_indices].reset_index(drop=True)
 
 
@@ -252,9 +267,15 @@ def _train_epoch(model, loader, criterion, optimizer, scaler, device, use_amp, e
         raise ValueError("Training loader is empty.")
     labels_np = np.asarray(labels_all, dtype=int)
     probabilities_np = np.asarray(probabilities_all, dtype=float)
-    auc = float(roc_auc_score(labels_np, probabilities_np)) if np.unique(labels_np).size == 2 else None
+    auc = (
+        float(roc_auc_score(labels_np, probabilities_np))
+        if np.unique(labels_np).size == 2
+        else None
+    )
     if oom_retries:
-        logger.warning("CUDA OOM fallback split batches into smaller microbatches (%d retries).", oom_retries)
+        logger.warning(
+            "CUDA OOM fallback split batches into smaller microbatches (%d retries).", oom_retries
+        )
     return {"loss": total_loss / len(loader), "auc": auc, "oom_retries": oom_retries}
 
 
@@ -299,7 +320,11 @@ def _evaluate(model, loader, criterion, device, use_amp):
         raise ValueError("Evaluation loader is empty.")
     labels_np = np.asarray(labels_all, dtype=int)
     probabilities_np = np.asarray(probabilities_all, dtype=float)
-    auc = float(roc_auc_score(labels_np, probabilities_np)) if np.unique(labels_np).size == 2 else None
+    auc = (
+        float(roc_auc_score(labels_np, probabilities_np))
+        if np.unique(labels_np).size == 2
+        else None
+    )
     return {
         "loss": total_loss / total_rows,
         "auc": auc,
@@ -342,7 +367,11 @@ def _predict(model, loader, device, use_amp):
     if not labels_all:
         raise ValueError("Target evaluation loader is empty.")
     probabilities = np.asarray(probabilities_all, dtype=float)
-    if not np.isfinite(probabilities).all() or (probabilities < 0).any() or (probabilities > 1).any():
+    if (
+        not np.isfinite(probabilities).all()
+        or (probabilities < 0).any()
+        or (probabilities > 1).any()
+    ):
         raise RuntimeError("Inference produced probabilities outside [0, 1].")
     return np.asarray(labels_all, dtype=int), probabilities, paths_all, oom_retries
 
@@ -364,8 +393,10 @@ def _bootstrap_auc(labels, probabilities, repetitions, fraction, seed):
         return {"low": None, "high": None, "valid_resamples": 0, "requested_resamples": repetitions}
     low, high = np.percentile(scores, [2.5, 97.5]).tolist()
     return {
-        "low": float(low), "high": float(high),
-        "valid_resamples": len(scores), "requested_resamples": repetitions,
+        "low": float(low),
+        "high": float(high),
+        "valid_resamples": len(scores),
+        "requested_resamples": repetitions,
     }
 
 
@@ -387,7 +418,9 @@ def _load_manifest(path):
     if "sha256" in frame:
         repeated = frame[frame["sha256"].astype(str).ne("")].duplicated("sha256", keep=False)
         if repeated.any():
-            examples = frame.loc[repeated, ["image_path", "domain", "sha256"]].head().to_dict("records")
+            examples = (
+                frame.loc[repeated, ["image_path", "domain", "sha256"]].head().to_dict("records")
+            )
             raise ValueError(f"Exact duplicate image contents in manifest: {examples}")
     return frame
 
@@ -432,14 +465,22 @@ def add_common_arguments(parser):
     parser.add_argument("--epochs", type=int)
     parser.add_argument("--batch-size", type=int)
     parser.add_argument("--num-workers", type=int)
-    parser.add_argument("--max-samples-per-split", type=int,
-                        help="Deterministic small subset for a debug run.")
-    parser.add_argument("--no-pretrained", action="store_true",
-                        help="Use random DINOv2 initialization for offline smoke tests only.")
+    parser.add_argument(
+        "--max-samples-per-split", type=int, help="Deterministic small subset for a debug run."
+    )
+    parser.add_argument(
+        "--no-pretrained",
+        action="store_true",
+        help="Use random DINOv2 initialization for offline smoke tests only.",
+    )
 
 
 def run_experiment(
-    mode, source_domains, target_domain, args, model_instance=None,
+    mode,
+    source_domains,
+    target_domain,
+    args,
+    model_instance=None,
     defer_target_evaluation=False,
 ):
     from omegaconf import OmegaConf
@@ -474,7 +515,9 @@ def run_experiment(
         raise ValueError(f"Target {target_domain!r} absent from manifest; available: {available}")
     unknown_sources = set(source_domains) - set(available)
     if unknown_sources:
-        raise ValueError(f"Unknown source domain(s): {sorted(unknown_sources)}; available: {available}")
+        raise ValueError(
+            f"Unknown source domain(s): {sorted(unknown_sources)}; available: {available}"
+        )
     if set(source_domains) & {target_domain}:
         raise ValueError("Source and target domains overlap.")
 
@@ -484,22 +527,33 @@ def run_experiment(
     prepared = _prepared_source_split(source_frame, source_domains)
     if prepared is None:
         train_frame, val_frame, split_audit = split_source_domains(
-            source_frame, source_domains, float(cfg.dataset.validation_fraction), seed,
+            source_frame,
+            source_domains,
+            float(cfg.dataset.validation_fraction),
+            seed,
         )
     else:
         train_frame, val_frame, split_audit = prepared
     if args.max_samples_per_split:
-        train_frame = pd.concat([
-            _stratified_cap(part, args.max_samples_per_split, seed + index)
-            for index, (_, part) in enumerate(train_frame.groupby("domain", sort=True))
-        ], ignore_index=True)
-        val_frame = pd.concat([
-            _stratified_cap(part, args.max_samples_per_split, seed + 100 + index)
-            for index, (_, part) in enumerate(val_frame.groupby("domain", sort=True))
-        ], ignore_index=True)
+        train_frame = pd.concat(
+            [
+                _stratified_cap(part, args.max_samples_per_split, seed + index)
+                for index, (_, part) in enumerate(train_frame.groupby("domain", sort=True))
+            ],
+            ignore_index=True,
+        )
+        val_frame = pd.concat(
+            [
+                _stratified_cap(part, args.max_samples_per_split, seed + 100 + index)
+                for index, (_, part) in enumerate(val_frame.groupby("domain", sort=True))
+            ],
+            ignore_index=True,
+        )
     if train_frame.empty or val_frame.empty:
         raise ValueError("Source train/validation split is empty.")
-    if set(train_frame["domain"]) - set(source_domains) or set(val_frame["domain"]) - set(source_domains):
+    if set(train_frame["domain"]) - set(source_domains) or set(val_frame["domain"]) - set(
+        source_domains
+    ):
         raise RuntimeError("A non-source row entered the source training or validation split.")
     if set(train_frame["image_path"]) & set(val_frame["image_path"]):
         raise RuntimeError("Image path leakage between source train and validation.")
@@ -513,16 +567,33 @@ def run_experiment(
     workers = int(cfg.training.num_workers)
     image_size = int(cfg.dataset.image_size)
     train_loader = build_manifest_loader(
-        train_frame, data_root, image_size, batch_size, workers, "train", seed,
+        train_frame,
+        data_root,
+        image_size,
+        batch_size,
+        workers,
+        "train",
+        seed,
     )
     val_loader = build_manifest_loader(
-        val_frame, data_root, image_size, batch_size, workers, "val", seed + 1,
+        val_frame,
+        data_root,
+        image_size,
+        batch_size,
+        workers,
+        "val",
+        seed + 1,
     )
 
-    logger.info("Mode=%s | source=%s | target=%s | device=%s", mode, source_domains, target_domain, device)
+    logger.info(
+        "Mode=%s | source=%s | target=%s | device=%s", mode, source_domains, target_domain, device
+    )
     logger.info("Source-only split audit: %s", json.dumps(split_audit, sort_keys=True))
-    logger.info("Train rows=%d; val rows=%d; target evaluation is deferred until checkpoint selection.",
-                len(train_frame), len(val_frame))
+    logger.info(
+        "Train rows=%d; val rows=%d; target evaluation is deferred until checkpoint selection.",
+        len(train_frame),
+        len(val_frame),
+    )
     logger.info("Pretrained DINOv2 weights=%s", bool(cfg.model.pretrained))
 
     if model_instance is None:
@@ -537,18 +608,23 @@ def run_experiment(
         model = model_instance.to(device)
     for parameter in model.parameters():
         parameter.requires_grad_(True)
-    trainable_count = sum(parameter.numel() for parameter in model.parameters() if parameter.requires_grad)
+    trainable_count = sum(
+        parameter.numel() for parameter in model.parameters() if parameter.requires_grad
+    )
     total_count = sum(parameter.numel() for parameter in model.parameters())
     if trainable_count != total_count:
         raise RuntimeError("The DINOv2 pilot requires full-backbone fine-tuning.")
 
     criterion = torch.nn.BCEWithLogitsLoss()
     optimizer = torch.optim.Adam(
-        model.parameters(), lr=float(cfg.training.lr),
+        model.parameters(),
+        lr=float(cfg.training.lr),
         weight_decay=float(cfg.training.weight_decay),
     )
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, mode="min", patience=int(cfg.training.scheduler_patience),
+        optimizer,
+        mode="min",
+        patience=int(cfg.training.scheduler_patience),
         factor=float(cfg.training.scheduler_factor),
     )
     scaler = _make_scaler(bool(cfg.training.mixed_precision and device.type == "cuda"))
@@ -563,7 +639,15 @@ def run_experiment(
 
     for epoch in range(1, int(cfg.training.epochs) + 1):
         train_stats = _train_epoch(
-            model, train_loader, criterion, optimizer, scaler, device, use_amp, epoch, logger,
+            model,
+            train_loader,
+            criterion,
+            optimizer,
+            scaler,
+            device,
+            use_amp,
+            epoch,
+            logger,
         )
         val_stats = _evaluate(model, val_loader, criterion, device, use_amp)
         scheduler.step(val_stats["loss"])
@@ -572,18 +656,23 @@ def run_experiment(
             best_loss = val_stats["loss"]
             best_epoch = epoch
             bad_epochs = 0
-            best_state = {name: tensor.detach().cpu().clone() for name, tensor in model.state_dict().items()}
-            torch.save({
-                "model_state": best_state,
-                "epoch": best_epoch,
-                "validation_loss": best_loss,
-                "source_domains": source_domains,
-                "target_domain": target_domain,
-                "seed": seed,
-                "model_name": DINO_MODEL,
-                "config": OmegaConf.to_container(cfg, resolve=True),
-                "trainable_parameters": trainable_count,
-            }, checkpoint_path)
+            best_state = {
+                name: tensor.detach().cpu().clone() for name, tensor in model.state_dict().items()
+            }
+            torch.save(
+                {
+                    "model_state": best_state,
+                    "epoch": best_epoch,
+                    "validation_loss": best_loss,
+                    "source_domains": source_domains,
+                    "target_domain": target_domain,
+                    "seed": seed,
+                    "model_name": DINO_MODEL,
+                    "config": OmegaConf.to_container(cfg, resolve=True),
+                    "trainable_parameters": trainable_count,
+                },
+                checkpoint_path,
+            )
         else:
             bad_epochs += 1
         row = {
@@ -599,12 +688,18 @@ def run_experiment(
         history.append(row)
         logger.info(
             "Epoch %d/%d train_loss=%.5f val_loss=%.5f val_auc=%s lr=%.2g%s",
-            epoch, int(cfg.training.epochs), train_stats["loss"], val_stats["loss"],
+            epoch,
+            int(cfg.training.epochs),
+            train_stats["loss"],
+            val_stats["loss"],
             "NA" if val_stats["auc"] is None else f"{val_stats['auc']:.4f}",
-            optimizer.param_groups[0]["lr"], " checkpoint" if improved else "",
+            optimizer.param_groups[0]["lr"],
+            " checkpoint" if improved else "",
         )
         if bad_epochs >= patience:
-            logger.info("Early stopping after %d epochs without lower source-validation loss.", bad_epochs)
+            logger.info(
+                "Early stopping after %d epochs without lower source-validation loss.", bad_epochs
+            )
             break
 
     if best_state is None:
@@ -652,6 +747,9 @@ def evaluate_target_checkpoint(model, context):
     from omegaconf import OmegaConf
 
     cfg = context["cfg"]
+    image_size = int(cfg.dataset.image_size)
+    batch_size = int(cfg.training.batch_size)
+    workers = int(cfg.training.num_workers)
     frame = context["frame"]
     data_root = context["data_root"]
     device = context["device"]
@@ -675,13 +773,24 @@ def evaluate_target_checkpoint(model, context):
     target_frame = frame[frame["domain"] == target_domain].reset_index(drop=True)
     if context["max_samples_per_split"]:
         target_frame = _stratified_cap(
-            target_frame, context["max_samples_per_split"], seed + 200,
+            target_frame,
+            context["max_samples_per_split"],
+            seed + 200,
         )
     target_loader = build_manifest_loader(
-        target_frame, data_root, image_size, batch_size, workers, "test", seed + 2,
+        target_frame,
+        data_root,
+        image_size,
+        batch_size,
+        workers,
+        "test",
+        seed + 2,
     )
     labels, probabilities, image_paths, prediction_oom_retries = _predict(
-        model, target_loader, device, use_amp,
+        model,
+        target_loader,
+        device,
+        use_amp,
     )
     if np.unique(labels).size == 2:
         auc = float(roc_auc_score(labels, probabilities))
@@ -689,25 +798,28 @@ def evaluate_target_checkpoint(model, context):
         auc = None
     brier = float(brier_score_loss(labels, probabilities))
     bootstrap = _bootstrap_auc(
-        labels, probabilities,
+        labels,
+        probabilities,
         int(cfg.evaluation.bootstrap_repetitions),
         float(cfg.evaluation.bootstrap_fraction),
         seed,
     )
     target_metadata = target_frame.set_index("image_path")
-    predictions = pd.DataFrame({
-        "image_id": [Path(path).stem for path in image_paths],
-        "image_path": image_paths,
-        "patient_id": [target_metadata.loc[path, "patient_id"] for path in image_paths],
-        "dataset": target_domain,
-        "label": labels,
-        "prob_gon": probabilities,
-        "split": "test",
-        "model": DINO_MODEL,
-        "source_domains": "+".join(source_domains),
-        "target_domain": target_domain,
-        "seed": seed,
-    })
+    predictions = pd.DataFrame(
+        {
+            "image_id": [Path(path).stem for path in image_paths],
+            "image_path": image_paths,
+            "patient_id": [target_metadata.loc[path, "patient_id"] for path in image_paths],
+            "dataset": target_domain,
+            "label": labels,
+            "prob_gon": probabilities,
+            "split": "test",
+            "model": DINO_MODEL,
+            "source_domains": "+".join(source_domains),
+            "target_domain": target_domain,
+            "seed": seed,
+        }
+    )
     predictions.to_csv(output_dir / "predictions.csv", index=False)
 
     metrics = {
@@ -747,8 +859,11 @@ def evaluate_target_checkpoint(model, context):
     )
     logger.info(
         "Target results: AUC=%s (bootstrap valid=%d/%d), Brier=%.4f; outputs=%s",
-        "NA" if auc is None else f"{auc:.4f}", bootstrap["valid_resamples"],
-        bootstrap["requested_resamples"], brier, output_dir,
+        "NA" if auc is None else f"{auc:.4f}",
+        bootstrap["valid_resamples"],
+        bootstrap["requested_resamples"],
+        brier,
+        output_dir,
     )
     return metrics
 
